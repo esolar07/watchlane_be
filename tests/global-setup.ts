@@ -11,7 +11,7 @@ function assertLocalTestDatabase(databaseUrl: string): string {
 
 export async function setup(): Promise<void> {
   const databaseUrl = assertLocalTestDatabase(TEST_DATABASE_URL);
-  const env = { ...process.env, DATABASE_URL: databaseUrl };
+  const env = { ...process.env, DATABASE_URL: databaseUrl, DIRECT_DATABASE_URL: databaseUrl };
   execSync("npx prisma migrate deploy", { env, stdio: "inherit" });
   execSync("npx ts-node src/jobs/seed-plans.ts", { env, stdio: "inherit" });
 }
