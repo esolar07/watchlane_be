@@ -85,10 +85,10 @@ model User {
   id                   String            @id @default(uuid())
   email                String            @unique
   name                 String?
-  currentPlanId        String
+  currentPlanId        String?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
-  currentPlan          Plan              @relation("UserCurrentPlan", fields: [currentPlanId], references: [id])
+  currentPlan          Plan?             @relation("UserCurrentPlan", fields: [currentPlanId], references: [id])
   ownedWorkspaces      Workspace[]       @relation("WorkspaceOwner")
   teamMemberships      TeamMember[]
   workspaceMemberships WorkspaceMember[]
@@ -351,6 +351,7 @@ model Plan {
   description String?
   isActive    Boolean       @default(true)
   sortOrder   Int           @default(0)
+  monthlyPriceCents Int?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   features    PlanFeature[]

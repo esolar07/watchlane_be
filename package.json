@@ -8,7 +8,9 @@
     "start": "node dist/index.js",
     "migrate:folders": "ts-node src/jobs/run-folder-migration.ts",
     "email:test-welcome": "ts-node src/jobs/send-test-welcome.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "seed:demo": "ts-node src/jobs/seed-demo-threads.ts",
+    "seed:plans": "ts-node src/jobs/seed-plans.ts",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
@@ -37,9 +39,12 @@
     "@types/node": "^25.2.3",
     "@types/node-cron": "^3.0.11",
     "@types/pg": "^8.16.0",
+    "@types/supertest": "^7.2.1",
     "nodemon": "^3.1.11",
     "prisma": "^7.3.0",
+    "supertest": "^7.3.2",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
   }
 }

@@ -8,7 +8,7 @@ import {
   defaultFeatureValue,
   isLimitFeature,
 } from "../config/plan-features";
-import { FeatureNotAvailableError, LimitReachedError } from "../lib/errors";
+import { FeatureNotAvailableError, LimitReachedError, SubscriptionRequiredError } from "../lib/errors";
 
 export interface PlanIdentity {
   slug: string;
@@ -16,7 +16,7 @@ export interface PlanIdentity {
 }
 
 export interface Entitlements {
-  plan: PlanIdentity;
+  plan: PlanIdentity | null;
   features: DecodedFeatures;
 }
 
@@ -62,9 +62,18 @@ function buildFeatures(rows: { key: string; value: string }[]): DecodedFeatures 
   return features as DecodedFeatures;
 }
 
+function buildNoPlanFeatures(): DecodedFeatures {
+  const features: Record<string, unknown> = {};
+  for (const key of PLAN_FEATURE_KEYS) features[key] = isLimitFeature(key) ? 0 : false;
+  return features as DecodedFeatures;
+}
+
 const PLAN_WITH_FEATURES_SELECT = { slug: true, name: true, features: { select: { key: true, value: true } } } as const;
 
-function shapeEntitlements(plan: { slug: string; name: string; features: { key: string; value: string }[] }): Entitlements {
+type PlanWithFeatures = { slug: string; name: string; features: { key: string; value: string }[] };
+
+function shapeEntitlements(plan: PlanWithFeatures | null): Entitlements {
+  if (!plan) return { plan: null, features: buildNoPlanFeatures() };
   return { plan: { slug: plan.slug, name: plan.name }, features: buildFeatures(plan.features) };
 }
 
@@ -108,14 +117,15 @@ export async function hasFeature(workspaceId: string, key: PlanFeatureKey): Prom
 }
 
 export async function assertFeature(workspaceId: string, key: PlanFeatureKey): Promise<void> {
-  const entitlements = await getEntitlements(workspaceId);
-  if (entitlements.features[key] !== true) throw new FeatureNotAvailableError(key, entitlements.plan.slug);
+  enforceFeature(await getEntitlements(workspaceId), key);
+}
+
+export async function assertFeatureForTeam(teamId: string, key: PlanFeatureKey): Promise<void> {
+  enforceFeature(await getEntitlementsByOrg(teamId), key);
 }
 
 export async function assertWithinLimit(workspaceId: string, key: PlanFeatureKey, currentCount: number): Promise<void> {
-  if (!isLimitFeature(key)) throw new Error(`Feature "${key}" is not a limit feature`);
-  const limit = await getFeature(workspaceId, key);
-  enforceLimit(key, limit as unknown as number | null, currentCount);
+  enforceLimit(await getEntitlements(workspaceId), key, currentCount);
 }
 
 export async function getEntitlementsByUser(userId: string): Promise<Entitlements> {
@@ -123,12 +133,23 @@ export async function getEntitlementsByUser(userId: string): Promise<Entitlement
 }
 
 export async function assertWithinLimitForUser(userId: string, key: PlanFeatureKey, currentCount: number): Promise<void> {
-  if (!isLimitFeature(key)) throw new Error(`Feature "${key}" is not a limit feature`);
-  const entitlements = await getEntitlementsByUser(userId);
-  enforceLimit(key, entitlements.features[key] as unknown as number | null, currentCount);
+  enforceLimit(await getEntitlementsByUser(userId), key, currentCount);
 }
 
-function enforceLimit(key: PlanFeatureKey, limit: number | null, currentCount: number): void {
+function requirePaidPlan(entitlements: Entitlements): PlanIdentity {
+  if (!entitlements.plan) throw new SubscriptionRequiredError();
+  return entitlements.plan;
+}
+
+function enforceFeature(entitlements: Entitlements, key: PlanFeatureKey): void {
+  const plan = requirePaidPlan(entitlements);
+  if (entitlements.features[key] !== true) throw new FeatureNotAvailableError(key, plan.slug);
+}
+
+function enforceLimit(entitlements: Entitlements, key: PlanFeatureKey, currentCount: number): void {
+  if (!isLimitFeature(key)) throw new Error(`Feature "${key}" is not a limit feature`);
+  requirePaidPlan(entitlements);
+  const limit = entitlements.features[key] as unknown as number | null;
   if (limit === null) return;
   if (currentCount >= limit) throw new LimitReachedError(key, limit, currentCount);
 }

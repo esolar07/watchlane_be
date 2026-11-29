@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import type { CreateTeamBody, UpdateTeamBody } from "../types/team";
-import { assertWithinLimit } from "../services/entitlements.service";
+import { assertFeature, assertFeatureForTeam, assertWithinLimit } from "../services/entitlements.service";
 import { NotAuthorizedError, ValidationError } from "../lib/errors";
 
 const SETTINGS_SELECT = {
@@ -69,6 +69,7 @@ export async function createTeam(req: Request<{}, {}, CreateTeamBody>, res: Resp
   const userId = req.user!.userId;
   const currentTeamCount = await prisma.team.count({ where: { workspaceId } });
   await assertWithinLimit(workspaceId, "team_limit", currentTeamCount);
+  if (weeklyReportEnabled === true) await assertFeature(workspaceId, "weekly_reports");
 
   const result = await prisma.$transaction(async (tx) => {
     const team = await tx.team.create({ data: { name: name.trim(), workspaceId } });
@@ -160,6 +161,8 @@ export async function updateTeam(req: Request<{ id: string }, {}, UpdateTeamBody
   if (name !== undefined && (typeof name !== "string" || name.trim().length === 0)) throw new ValidationError("Team name cannot be empty");
   const settingsError = validateSettingsInput({ weeklyReportDay, slaMinutes });
   if (settingsError) throw new ValidationError(settingsError);
+
+  if (weeklyReportEnabled === true) await assertFeatureForTeam(id, "weekly_reports");
 
   const hasSettingsUpdate = [slaMinutes, slaEnabled, weeklyReportEnabled, weeklyReportDay, notifyOnBreach].some((v) => v !== undefined);
 

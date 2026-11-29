@@ -8,36 +8,41 @@ interface PlanSeed {
   name: string;
   description: string;
   sortOrder: number;
+  monthlyPriceCents: number | null;
   features: PlanFeatureValues;
 }
 
 const PLAN_SEEDS: PlanSeed[] = [
   {
-    slug: "free",
-    name: "Free",
-    description: "Up to 3 workspaces, 1 team and 1 mailbox per workspace, 7-day history.",
+    slug: "starter",
+    name: "Starter",
+    description: "1 workspace, 1 mailbox, 30-day history, core SLA monitoring.",
     sortOrder: 0,
-    features: { workspace_limit: "3", mailbox_limit: "1", team_limit: "1", history_days: "7", weekly_reports: "false", folder_monitoring: "false", priority_support: "false" },
+    monthlyPriceCents: 2400,
+    features: { workspace_limit: "1", mailbox_limit: "1", team_limit: "1", history_days: "30", weekly_reports: "false", folder_monitoring: "false", priority_support: "false" },
   },
   {
     slug: "pro",
     name: "Pro",
-    description: "Unlimited workspaces, 5 mailboxes per workspace, 90-day history, weekly reports, folder monitoring.",
+    description: "1 workspace, up to 5 mailboxes, 90-day history, weekly reports, folder monitoring, unlimited teams.",
     sortOrder: 1,
-    features: { workspace_limit: "unlimited", mailbox_limit: "5", team_limit: "unlimited", history_days: "90", weekly_reports: "true", folder_monitoring: "true", priority_support: "false" },
+    monthlyPriceCents: 5900,
+    features: { workspace_limit: "1", mailbox_limit: "5", team_limit: "unlimited", history_days: "90", weekly_reports: "true", folder_monitoring: "true", priority_support: "false" },
   },
   {
     slug: "pro_plus",
     name: "Pro+",
-    description: "Unlimited everything, unlimited history, priority support.",
+    description: "Unlimited workspaces, mailboxes and history, weekly reports, folder monitoring, priority support.",
     sortOrder: 2,
+    monthlyPriceCents: 19900,
     features: { workspace_limit: "unlimited", mailbox_limit: "unlimited", team_limit: "unlimited", history_days: "unlimited", weekly_reports: "true", folder_monitoring: "true", priority_support: "true" },
   },
   {
     slug: "enterprise",
     name: "Enterprise",
-    description: "Everything in Pro+ with custom contract.",
+    description: "Custom commercial agreement. Unlimited workspaces and mailboxes, subject to contract. Priority support.",
     sortOrder: 3,
+    monthlyPriceCents: null,
     features: { workspace_limit: "unlimited", mailbox_limit: "unlimited", team_limit: "unlimited", history_days: "unlimited", weekly_reports: "true", folder_monitoring: "true", priority_support: "true" },
   },
 ];
@@ -45,8 +50,8 @@ const PLAN_SEEDS: PlanSeed[] = [
 async function upsertPlan(seed: PlanSeed): Promise<string> {
   const plan = await prisma.plan.upsert({
     where: { slug: seed.slug },
-    create: { slug: seed.slug, name: seed.name, description: seed.description, sortOrder: seed.sortOrder, isActive: true },
-    update: { name: seed.name, description: seed.description, sortOrder: seed.sortOrder },
+    create: { slug: seed.slug, name: seed.name, description: seed.description, sortOrder: seed.sortOrder, monthlyPriceCents: seed.monthlyPriceCents, isActive: true },
+    update: { name: seed.name, description: seed.description, sortOrder: seed.sortOrder, monthlyPriceCents: seed.monthlyPriceCents },
   });
   return plan.id;
 }

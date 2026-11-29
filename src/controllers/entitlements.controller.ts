@@ -1,11 +1,12 @@
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { getEntitlements } from "../services/entitlements.service";
+import { countWorkspaceMailboxes } from "../services/mailbox-allowance.service";
 import { NotAuthorizedError } from "../lib/errors";
 
 async function loadWorkspaceUsage(workspaceId: string) {
   const [mailboxesUsed, orgsUsed] = await Promise.all([
-    prisma.emailAccount.count({ where: { team: { workspaceId } } }),
+    countWorkspaceMailboxes(workspaceId),
     prisma.team.count({ where: { workspaceId } }),
   ]);
   return { mailboxes_used: mailboxesUsed, orgs_used: orgsUsed };

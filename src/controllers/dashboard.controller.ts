@@ -6,6 +6,7 @@ import { getPerformanceReport } from "../services/dashboard-performance.service"
 import { getAggregateDashboard } from "../services/dashboard-aggregate.service";
 import { getTeamDashboard } from "../services/dashboard-team.service";
 import { syncUserMailboxes } from "../jobs/sync-mailboxes";
+import { clampStartToTeamHistory, clampStartToStrictestTeamHistory } from "../services/history-window.service";
 
 export async function getSummary(req: Request, res: Response) {
   const teamId = req.team!.teamId;
@@ -107,7 +108,7 @@ export async function getCoverageMetrics(req: Request, res: Response) {
     const org = memberships.find((m) => m.teamId === selectedTeamId)!;
     const metrics = await getDashboardMetrics({
       teamId: selectedTeamId,
-      startDate: start,
+      startDate: await clampStartToTeamHistory(selectedTeamId, start),
       endDate: end,
       repId: repId as string | undefined,
     });
@@ -124,7 +125,7 @@ export async function getCoverageMetrics(req: Request, res: Response) {
     memberships.map(async (m) => {
       const metrics = await getDashboardMetrics({
         teamId: m.teamId,
-        startDate: start,
+        startDate: await clampStartToTeamHistory(m.teamId, start),
         endDate: end,
         repId: repId as string | undefined,
       });
@@ -171,7 +172,8 @@ export async function getAggregate(req: Request, res: Response) {
     res.status(403).json({ error: "User is not a member of any team" });
     return;
   }
-  const result = await getAggregateDashboard({ teamIds: teamIds, startDate: range.start!, endDate: range.end! });
+  const startDate = await clampStartToStrictestTeamHistory(teamIds, range.start!);
+  const result = await getAggregateDashboard({ teamIds: teamIds, startDate, endDate: range.end! });
   res.json(result);
 }
 
@@ -192,7 +194,8 @@ export async function getTeamDashboardEndpoint(req: Request, res: Response) {
     return;
   }
   const repId = req.query.repId as string | undefined;
-  const dashboard = await getTeamDashboard({ teamId: req.team!.teamId, startDate: range.start!, endDate: range.end!, repId });
+  const startDate = await clampStartToTeamHistory(req.team!.teamId, range.start!);
+  const dashboard = await getTeamDashboard({ teamId: req.team!.teamId, startDate, endDate: range.end!, repId });
   res.json(dashboard);
 }
 
@@ -205,7 +208,8 @@ export async function getPerformance(req: Request, res: Response) {
     return;
   }
   const repId = req.query.repId as string | undefined;
-  const report = await getPerformanceReport({ teamId: req.team!.teamId, startDate: range.start!, endDate: range.end!, repId });
+  const startDate = await clampStartToTeamHistory(req.team!.teamId, range.start!);
+  const report = await getPerformanceReport({ teamId: req.team!.teamId, startDate, endDate: range.end!, repId });
   res.json(report);
 }
 

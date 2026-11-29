@@ -17,6 +17,13 @@ export class FeatureNotAvailableError extends HttpError {
   }
 }
 
+export class SubscriptionRequiredError extends HttpError {
+  constructor() {
+    const message = "An active paid plan is required. Choose a plan to activate Watchlane.";
+    super(402, message, { error: message, code: "SUBSCRIPTION_REQUIRED" });
+  }
+}
+
 export class PlanNotFoundError extends HttpError {
   constructor(identifier: string) {
     super(404, `Plan not found: ${identifier}`, { error: "Plan not found", identifier });

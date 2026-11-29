@@ -11,7 +11,7 @@ import {
   MICROSOFT_SSO_SCOPES,
 } from "../lib/microsoft";
 import { syncMailbox } from "../services/microsoft-mail.service";
-import { assertWithinLimit } from "../services/entitlements.service";
+import { assertMailboxAllowance } from "../services/mailbox-allowance.service";
 import { HttpError } from "../lib/errors";
 import { ensureUserHasWorkspace, ensureUserHasFirstTeam, defaultWorkspaceName } from "../services/workspace.service";
 
@@ -43,13 +43,7 @@ async function upsertUserByEmail(email: string, name?: string) {
     if (name && name !== existing.name) await prisma.user.update({ where: { id: existing.id }, data: { name } });
     return existing;
   }
-  const freePlanId = await resolveFreePlanId();
-  return prisma.user.create({ data: { email, name, currentPlanId: freePlanId } });
-}
-
-async function resolveFreePlanId(): Promise<string> {
-  const free = await prisma.plan.findUniqueOrThrow({ where: { slug: "free" }, select: { id: true } });
-  return free.id;
+  return prisma.user.create({ data: { email, name } });
 }
 
 export async function getAuthUrls(_req: Request, res: Response) {
@@ -195,7 +189,7 @@ async function handleMailboxCallback(req: Request, res: Response, code: string, 
   }
 
   try {
-    await assertMailboxLimitOnCreate(teamId, email);
+    await assertMailboxAllowance(teamId, "MICROSOFT", email);
   } catch (err) {
     if (err instanceof HttpError) {
       res.status(err.statusCode).json(err.body ?? { error: err.message });
@@ -250,7 +244,7 @@ async function handleMailboxInviteCallback(_req: Request, res: Response, code: s
     return;
   }
   try {
-    await assertMailboxLimitOnCreate(invite.teamId, email);
+    await assertMailboxAllowance(invite.teamId, "MICROSOFT", email);
   } catch (err) {
     if (err instanceof HttpError) {
       res.status(err.statusCode).json(err.body ?? { error: err.message });
@@ -261,17 +255,6 @@ async function handleMailboxInviteCallback(_req: Request, res: Response, code: s
   const emailAccount = await upsertMicrosoftMailboxForTeam({ teamId: invite.teamId, userId: null, email, tokens });
   syncMailbox(emailAccount.id).catch(console.error);
   res.redirect(`${config.frontendUrl}/invite/mailbox/success`);
-}
-
-async function assertMailboxLimitOnCreate(teamId: string, emailAddress: string): Promise<void> {
-  const existing = await prisma.emailAccount.findUnique({
-    where: { provider_emailAddress_teamId: { provider: "MICROSOFT", emailAddress, teamId: teamId } },
-    select: { id: true },
-  });
-  if (existing) return;
-  const org = await prisma.team.findUniqueOrThrow({ where: { id: teamId }, select: { workspaceId: true } });
-  const currentCount = await prisma.emailAccount.count({ where: { team: { workspaceId: org.workspaceId } } });
-  await assertWithinLimit(org.workspaceId, "mailbox_limit", currentCount);
 }
 
 // ── Mailbox connect URL (authenticated endpoint) ───────────────────
@@ -341,11 +324,11 @@ export async function me(req: Request, res: Response) {
 }
 
 export async function devSeed(_req: Request, res: Response) {
-  const freePlanId = await resolveFreePlanId();
+  const devPlan = await prisma.plan.findUniqueOrThrow({ where: { slug: "pro_plus" }, select: { id: true } });
   const user = await prisma.user.upsert({
     where: { email: "test@watchlane.dev" },
     update: {},
-    create: { email: "test@watchlane.dev", name: "Test User", currentPlanId: freePlanId },
+    create: { email: "test@watchlane.dev", name: "Test User", currentPlanId: devPlan.id },
   });
   const workspace = await prisma.workspace.upsert({
     where: { id: "test-workspace-id" },

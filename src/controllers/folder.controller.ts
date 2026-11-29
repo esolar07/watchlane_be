@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { backfillFolder } from "../services/folder-backfill.service";
 import { fetchMicrosoftMessagesInFolder } from "../services/microsoft-mail.service";
+import { assertFeatureForTeam } from "../services/entitlements.service";
 
 export async function listFolders(req: Request, res: Response) {
   if (!req.team) {
@@ -41,6 +42,7 @@ export async function setFolderMonitored(req: Request, res: Response) {
     res.status(400).json({ error: parsedValue.error });
     return;
   }
+  if (parsedValue.value === true) await assertFeatureForTeam(teamId, "folder_monitoring");
   const folder = await prisma.emailFolder.findFirst({
     where: { id: folderId, teamId: teamId },
   });

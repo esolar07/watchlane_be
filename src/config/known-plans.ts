@@ -1,4 +1,4 @@
-export const KNOWN_PLAN_SLUGS = ["free", "pro", "pro_plus", "enterprise"] as const;
+export const KNOWN_PLAN_SLUGS = ["starter", "pro", "pro_plus", "enterprise"] as const;
 export type KnownPlanSlug = (typeof KNOWN_PLAN_SLUGS)[number];
 
 export function isKnownPlanSlug(slug: string): slug is KnownPlanSlug {

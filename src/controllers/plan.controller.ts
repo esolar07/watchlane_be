@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
-import { invalidateAll } from "../services/entitlements.service";
+import { invalidateAll, invalidateForUser } from "../services/entitlements.service";
 import { isKnownFeatureKey, PLAN_FEATURES, PlanFeatureKey } from "../config/plan-features";
 import { PlanInUseError, PlanNotFoundError, ValidationError } from "../lib/errors";
 
@@ -12,12 +12,13 @@ const SLUG_PATTERN = /^[a-z0-9_]+$/;
 
 interface CreatePlanBody { slug: string; name: string; description?: string; sortOrder?: number; isActive?: boolean }
 interface UpdatePlanBody { name?: string; description?: string; sortOrder?: number; isActive?: boolean }
+interface AssignUserPlanBody { slug?: string }
 interface UpsertFeaturesBody { features: Record<string, string | number | boolean | null> }
 
-interface ShapedPlan { id: string; slug: string; name: string; description: string | null; isActive: boolean; sortOrder: number; features: { key: string; value: string }[] }
+interface ShapedPlan { id: string; slug: string; name: string; description: string | null; isActive: boolean; sortOrder: number; monthlyPriceCents: number | null; features: { key: string; value: string }[] }
 
 function shapePlan(plan: ShapedPlan) {
-  return { id: plan.id, slug: plan.slug, name: plan.name, description: plan.description, isActive: plan.isActive, sortOrder: plan.sortOrder, features: plan.features };
+  return { id: plan.id, slug: plan.slug, name: plan.name, description: plan.description, isActive: plan.isActive, sortOrder: plan.sortOrder, monthlyPriceCents: plan.monthlyPriceCents, features: plan.features };
 }
 
 export async function listPublicPlans(_req: Request, res: Response) {
@@ -102,4 +103,20 @@ export async function upsertPlanFeatures(req: Request<{ id: string }>, res: Resp
   invalidateAll();
   const features = await prisma.planFeature.findMany({ where: { planId: id }, select: { key: true, value: true } });
   res.json({ features });
+}
+
+async function findAssignablePlan(slug: unknown): Promise<{ id: string }> {
+  if (typeof slug !== "string" || !slug) throw new ValidationError("slug is required");
+  const plan = await prisma.plan.findUnique({ where: { slug }, select: { id: true, isActive: true } });
+  if (!plan || !plan.isActive) throw new PlanNotFoundError(slug);
+  return plan;
+}
+
+const ASSIGNED_USER_SELECT = { id: true, email: true, currentPlan: { select: { slug: true, name: true } } } as const;
+
+export async function assignUserPlan(req: Request<{ userId: string }, {}, AssignUserPlanBody>, res: Response) {
+  const plan = await findAssignablePlan(req.body?.slug);
+  const user = await prisma.user.update({ where: { id: req.params.userId }, data: { currentPlanId: plan.id }, select: ASSIGNED_USER_SELECT });
+  await invalidateForUser(user.id);
+  res.json({ user });
 }
