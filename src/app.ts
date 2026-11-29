@@ -25,3 +25,5 @@ app.use("/api", routes);
 app.use("/invite", publicInviteRoutes);
 
 app.use(errorHandler);
+
+export default app;
