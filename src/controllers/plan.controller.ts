@@ -116,7 +116,7 @@ const ASSIGNED_USER_SELECT = { id: true, email: true, currentPlan: { select: { s
 
 export async function assignUserPlan(req: Request<{ userId: string }, {}, AssignUserPlanBody>, res: Response) {
   const plan = await findAssignablePlan(req.body?.slug);
-  const user = await prisma.user.update({ where: { id: req.params.userId }, data: { currentPlanId: plan.id }, select: ASSIGNED_USER_SELECT });
+  const user = await prisma.user.update({ where: { id: req.params.userId }, data: { currentPlanId: plan.id, trialEndsAt: null }, select: ASSIGNED_USER_SELECT });
   await invalidateForUser(user.id);
   res.json({ user });
 }

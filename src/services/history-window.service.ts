@@ -1,6 +1,5 @@
 import { getEntitlementsByOrg } from "./entitlements.service";
-
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+import { MILLISECONDS_PER_DAY } from "../lib/time";
 
 async function historyCutoffForTeam(teamId: string): Promise<Date | null> {
   const { features } = await getEntitlementsByOrg(teamId);

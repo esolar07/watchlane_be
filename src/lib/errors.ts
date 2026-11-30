@@ -24,6 +24,13 @@ export class SubscriptionRequiredError extends HttpError {
   }
 }
 
+export class TrialExpiredError extends HttpError {
+  constructor(trialEndedAt: Date) {
+    const message = "Your 7-day free trial has ended. Upgrade to a paid plan to keep using Watchlane.";
+    super(402, message, { error: message, code: "TRIAL_EXPIRED", trialEndedAt: trialEndedAt.toISOString() });
+  }
+}
+
 export class PlanNotFoundError extends HttpError {
   constructor(identifier: string) {
     super(404, `Plan not found: ${identifier}`, { error: "Plan not found", identifier });

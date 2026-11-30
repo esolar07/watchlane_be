@@ -13,7 +13,7 @@ import {
 import { syncMailbox } from "../services/microsoft-mail.service";
 import { assertMailboxAllowance } from "../services/mailbox-allowance.service";
 import { HttpError } from "../lib/errors";
-import { ensureUserHasWorkspace, ensureUserHasFirstTeam, defaultWorkspaceName } from "../services/workspace.service";
+import { findOrCreateAccount } from "../services/user.service";
 
 const googleClient = new OAuth2Client(
   config.google.clientId,
@@ -29,22 +29,6 @@ const cookieOptions = {
   sameSite: (isProduction ? "none" : "lax") as "none" | "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
-
-async function findOrCreateUser(email: string, name?: string) {
-  const user = await upsertUserByEmail(email, name);
-  const workspaceId = await ensureUserHasWorkspace(user.id, defaultWorkspaceName(user.name ?? name, email));
-  await ensureUserHasFirstTeam(user.id, workspaceId);
-  return user;
-}
-
-async function upsertUserByEmail(email: string, name?: string) {
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    if (name && name !== existing.name) await prisma.user.update({ where: { id: existing.id }, data: { name } });
-    return existing;
-  }
-  return prisma.user.create({ data: { email, name } });
-}
 
 export async function getAuthUrls(_req: Request, res: Response) {
   const googleUrl = googleClient.generateAuthUrl({
@@ -82,7 +66,7 @@ export async function googleCallback(req: Request, res: Response) {
     return;
   }
 
-  const user = await findOrCreateUser(payload.email, payload.name);
+  const user = await findOrCreateAccount(payload.email, payload.name);
 
   const token = signToken({ userId: user.id, email: user.email });
   res.cookie("token", token, cookieOptions);
@@ -155,7 +139,7 @@ async function handleSsoCallback(res: Response, code: string) {
     res.status(400).json({ error: "Email not provided by Microsoft" });
     return;
   }
-  const user = await findOrCreateUser(email, name);
+  const user = await findOrCreateAccount(email, name);
   const jwt = signToken({ userId: user.id, email: user.email });
   res.cookie("token", jwt, cookieOptions);
   res.redirect(config.frontendUrl);

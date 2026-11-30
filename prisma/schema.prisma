@@ -86,6 +86,8 @@ model User {
   email                String            @unique
   name                 String?
   currentPlanId        String?
+  trialStartedAt       DateTime?
+  trialEndsAt          DateTime?
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
   currentPlan          Plan?             @relation("UserCurrentPlan", fields: [currentPlanId], references: [id])

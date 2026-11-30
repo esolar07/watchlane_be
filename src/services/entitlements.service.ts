@@ -8,7 +8,8 @@ import {
   defaultFeatureValue,
   isLimitFeature,
 } from "../config/plan-features";
-import { FeatureNotAvailableError, LimitReachedError, SubscriptionRequiredError } from "../lib/errors";
+import { FeatureNotAvailableError, LimitReachedError, SubscriptionRequiredError, TrialExpiredError } from "../lib/errors";
+import { hasTrialExpired } from "../config/trial";
 
 export interface PlanIdentity {
   slug: string;
@@ -17,6 +18,7 @@ export interface PlanIdentity {
 
 export interface Entitlements {
   plan: PlanIdentity | null;
+  trialEndsAt: Date | null;
   features: DecodedFeatures;
 }
 
@@ -36,7 +38,8 @@ function cacheGet(workspaceId: string): Entitlements | null {
 }
 
 function cacheSet(workspaceId: string, entitlements: Entitlements): void {
-  cache.set(workspaceId, { expiresAt: Date.now() + CACHE_TTL_MS, entitlements });
+  const trialEndsAtMs = entitlements.trialEndsAt?.getTime() ?? Infinity;
+  cache.set(workspaceId, { expiresAt: Math.min(Date.now() + CACHE_TTL_MS, trialEndsAtMs), entitlements });
 }
 
 export function invalidate(workspaceId: string): void {
@@ -71,26 +74,34 @@ function buildNoPlanFeatures(): DecodedFeatures {
 const PLAN_WITH_FEATURES_SELECT = { slug: true, name: true, features: { select: { key: true, value: true } } } as const;
 
 type PlanWithFeatures = { slug: string; name: string; features: { key: string; value: string }[] };
+type BillingOwner = { currentPlan: PlanWithFeatures | null; trialEndsAt: Date | null };
 
-function shapeEntitlements(plan: PlanWithFeatures | null): Entitlements {
-  if (!plan) return { plan: null, features: buildNoPlanFeatures() };
-  return { plan: { slug: plan.slug, name: plan.name }, features: buildFeatures(plan.features) };
+const BILLING_OWNER_SELECT = { currentPlan: { select: PLAN_WITH_FEATURES_SELECT }, trialEndsAt: true } as const;
+
+function activePlanOf(owner: BillingOwner): PlanWithFeatures | null {
+  return hasTrialExpired(owner.trialEndsAt) ? null : owner.currentPlan;
+}
+
+function shapeEntitlements(owner: BillingOwner): Entitlements {
+  const plan = activePlanOf(owner);
+  if (!plan) return { plan: null, trialEndsAt: owner.trialEndsAt, features: buildNoPlanFeatures() };
+  return { plan: { slug: plan.slug, name: plan.name }, trialEndsAt: owner.trialEndsAt, features: buildFeatures(plan.features) };
 }
 
 async function loadEntitlements(workspaceId: string): Promise<Entitlements> {
   const ws = await prisma.workspace.findUniqueOrThrow({
     where: { id: workspaceId },
-    select: { owner: { select: { currentPlan: { select: PLAN_WITH_FEATURES_SELECT } } } },
+    select: { owner: { select: BILLING_OWNER_SELECT } },
   });
-  return shapeEntitlements(ws.owner.currentPlan);
+  return shapeEntitlements(ws.owner);
 }
 
 async function loadEntitlementsByUser(userId: string): Promise<Entitlements> {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { currentPlan: { select: PLAN_WITH_FEATURES_SELECT } },
+    select: BILLING_OWNER_SELECT,
   });
-  return shapeEntitlements(user.currentPlan);
+  return shapeEntitlements(user);
 }
 
 export async function getEntitlements(workspaceId: string): Promise<Entitlements> {
@@ -137,8 +148,9 @@ export async function assertWithinLimitForUser(userId: string, key: PlanFeatureK
 }
 
 function requirePaidPlan(entitlements: Entitlements): PlanIdentity {
-  if (!entitlements.plan) throw new SubscriptionRequiredError();
-  return entitlements.plan;
+  if (entitlements.plan) return entitlements.plan;
+  if (entitlements.trialEndsAt) throw new TrialExpiredError(entitlements.trialEndsAt);
+  throw new SubscriptionRequiredError();
 }
 
 function enforceFeature(entitlements: Entitlements, key: PlanFeatureKey): void {
