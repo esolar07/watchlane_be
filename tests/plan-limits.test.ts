@@ -29,10 +29,12 @@ describe("workspace limits", () => {
     expect(second.body).toMatchObject({ feature: "workspace_limit", limit: 1 });
   });
 
-  it("Pro cannot create a second workspace", async () => {
+  it("Pro can create three workspaces but not a fourth", async () => {
     const pro = await createUserOnPlan("pro");
-    await createWorkspaceAs(pro, "First");
-    expect((await createWorkspaceAs(pro, "Second")).status).toBe(403);
+    for (const name of ["One", "Two", "Three"]) expect((await createWorkspaceAs(pro, name)).status).toBe(201);
+    const fourth = await createWorkspaceAs(pro, "Four");
+    expect(fourth.status).toBe(403);
+    expect(fourth.body).toMatchObject({ feature: "workspace_limit", limit: 3 });
   });
 
   it("Pro+ can create multiple workspaces", async () => {

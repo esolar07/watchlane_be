@@ -24,10 +24,10 @@ const PLAN_SEEDS: PlanSeed[] = [
   {
     slug: "pro",
     name: "Pro",
-    description: "1 workspace, up to 5 mailboxes, 90-day history, weekly reports, folder monitoring, unlimited teams.",
+    description: "Up to 3 workspaces, up to 5 mailboxes, 90-day history, weekly reports, folder monitoring, unlimited teams.",
     sortOrder: 1,
     monthlyPriceCents: 5900,
-    features: { workspace_limit: "1", mailbox_limit: "5", team_limit: "unlimited", history_days: "90", weekly_reports: "true", folder_monitoring: "true", priority_support: "false" },
+    features: { workspace_limit: "3", mailbox_limit: "5", team_limit: "unlimited", history_days: "90", weekly_reports: "true", folder_monitoring: "true", priority_support: "false" },
   },
   {
     slug: "pro_plus",
