@@ -1,5 +1,4 @@
 import { prisma } from "../lib/prisma";
-import { ensureUserHasWorkspace, ensureUserHasFirstTeam, defaultWorkspaceName } from "./workspace.service";
 import { startTrialIfEligible } from "./trial.service";
 
 export async function findOrCreatePlaceholderUser(email: string): Promise<{ id: string }> {
@@ -19,7 +18,5 @@ async function upsertUserByEmail(email: string, name?: string) {
 export async function findOrCreateAccount(email: string, name?: string) {
   const user = await upsertUserByEmail(email, name);
   await startTrialIfEligible(user.id);
-  const workspaceId = await ensureUserHasWorkspace(user.id, defaultWorkspaceName(user.name ?? name, email));
-  await ensureUserHasFirstTeam(user.id, workspaceId);
   return user;
 }

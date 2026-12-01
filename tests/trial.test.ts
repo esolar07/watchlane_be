@@ -3,7 +3,7 @@ import { prisma } from "../src/lib/prisma";
 import { invalidateAll } from "../src/services/entitlements.service";
 import { findOrCreateAccount, findOrCreatePlaceholderUser } from "../src/services/user.service";
 import { MILLISECONDS_PER_DAY } from "../src/lib/time";
-import { authenticatedAgent, connectMailbox, createUserOnPlan, resetCustomerData } from "./helpers";
+import { authenticatedAgent, connectMailbox, createUserOnPlan, createWorkspaceWithTeam, resetCustomerData } from "./helpers";
 
 beforeEach(resetCustomerData);
 
@@ -19,11 +19,6 @@ async function expireTrial(userId: string): Promise<void> {
   invalidateAll();
 }
 
-async function firstTeamIdOf(userId: string): Promise<string> {
-  const membership = await prisma.teamMember.findFirstOrThrow({ where: { userId }, select: { teamId: true } });
-  return membership.teamId;
-}
-
 describe("free trial at account creation", () => {
   it("gives every new account 7 days of Starter", async () => {
     const account = await signUpNewAccount();
@@ -32,8 +27,15 @@ describe("free trial at account creation", () => {
     expect(Math.round((new Date(me.body.trialEndsAt).getTime() - Date.now()) / MILLISECONDS_PER_DAY)).toBe(7);
   });
 
-  it("unlocks Starter entitlements on the auto-created workspace", async () => {
+  it("does not create a workspace", async () => {
     const account = await signUpNewAccount();
+    expect(await prisma.workspace.count({ where: { ownerUserId: account.id } })).toBe(0);
+    expect(await prisma.teamMember.count({ where: { userId: account.id } })).toBe(0);
+  });
+
+  it("lets the new account create its first workspace with Starter entitlements", async () => {
+    const account = await signUpNewAccount();
+    expect((await authenticatedAgent(account).post("/api/workspaces").send({ name: "First" })).status).toBe(201);
     const entitlements = await authenticatedAgent(account).get("/api/entitlements");
     expect(entitlements.body).toMatchObject({ plan: { slug: "starter" }, features: { mailbox_limit: 1, history_days: 30, weekly_reports: false } });
   });
@@ -64,7 +66,7 @@ describe("free trial at account creation", () => {
 describe("after the trial ends", () => {
   it("prompts the user to upgrade and keeps their data", async () => {
     const account = await signUpNewAccount();
-    await connectMailbox(await firstTeamIdOf(account.id), "kept@company.test");
+    await connectMailbox((await createWorkspaceWithTeam(account.id)).teamId, "kept@company.test");
     await expireTrial(account.id);
     const blocked = await authenticatedAgent(account).post("/api/teams").send({ name: "Second" });
     expect(blocked.status).toBe(402);
