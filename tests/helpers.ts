@@ -43,5 +43,6 @@ export function authenticatedAgent(user: { id: string; email: string }) {
     post: (path: string) => request(app).post(path).set("Cookie", cookie),
     put: (path: string) => request(app).put(path).set("Cookie", cookie),
     patch: (path: string) => request(app).patch(path).set("Cookie", cookie),
+    delete: (path: string) => request(app).delete(path).set("Cookie", cookie),
   };
 }

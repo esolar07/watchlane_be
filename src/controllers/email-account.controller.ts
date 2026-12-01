@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
+import { removeMailbox } from "../services/mailbox-removal.service";
 
 const ACCOUNT_PUBLIC_FIELDS = {
   id: true,
@@ -37,4 +38,9 @@ export async function getEmailAccount(req: Request, res: Response) {
     return;
   }
   res.json({ emailAccount: account });
+}
+
+export async function removeEmailAccount(req: Request, res: Response) {
+  await removeMailbox(req.user!.userId, String(req.params.accountId));
+  res.status(204).end();
 }
