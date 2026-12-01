@@ -16,6 +16,11 @@ function buildResendPayload(message: EmailMessage): CreateEmailOptions {
   } as CreateEmailOptions;
 }
 
+function describeResendError(error: { name?: string; statusCode?: number | null; message: string }): string {
+  const labels = [error.name, error.statusCode].filter((label) => label !== undefined && label !== null);
+  return labels.length > 0 ? `${labels.join(" ")}: ${error.message}` : error.message;
+}
+
 export class ResendEmailProvider implements EmailProvider {
   private readonly client: Resend;
 
@@ -25,7 +30,7 @@ export class ResendEmailProvider implements EmailProvider {
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
     const { data, error } = await this.client.emails.send(buildResendPayload(message));
-    if (error) throw new Error(`Resend failed to send email: ${error.name}: ${error.message}`);
+    if (error) throw new Error(`Resend failed to send email: ${describeResendError(error)}`);
     return { id: data?.id ?? "", provider: "resend" };
   }
 }

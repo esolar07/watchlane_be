@@ -26,4 +26,9 @@ describe("Resend email provider", () => {
     sendThroughResend.mockResolvedValue({ data: null, error: { name: "validation_error", message: "Invalid from address" } });
     await expect(new ResendEmailProvider("api-key").send(WELCOME_MESSAGE)).rejects.toThrow("validation_error: Invalid from address");
   });
+
+  it("omits missing error details from the thrown message", async () => {
+    sendThroughResend.mockResolvedValue({ data: null, error: { message: "This API key is not authorized to send emails from gmail.com" } });
+    await expect(new ResendEmailProvider("api-key").send(WELCOME_MESSAGE)).rejects.toThrow(/^Resend failed to send email: This API key is not authorized/);
+  });
 });
