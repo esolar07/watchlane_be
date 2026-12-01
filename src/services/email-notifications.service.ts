@@ -1,7 +1,7 @@
 import { prisma } from "../lib/prisma";
 import { config } from "../config/env";
 import { sendEmail } from "./email.service";
-import { buildOwnerWelcomeEmail } from "../lib/email-templates/owner-welcome";
+import { buildWelcomeEmail } from "../lib/email-templates/welcome";
 import { buildMailboxConnectInviteEmail } from "../lib/email-templates/mailbox-invite";
 import { EmailRecipient } from "../types/email-provider";
 
@@ -11,25 +11,36 @@ function getDefaultSender(): EmailRecipient {
 
 function resolveDisplayName(name: string | null, email: string): string {
   const trimmed = name?.trim();
-  return trimmed && trimmed.length > 0 ? trimmed : email.split("@")[0];
+  return trimmed ? trimmed : email;
 }
 
-export async function sendOwnerWelcomeEmail(userId: string, workspaceName: string): Promise<void> {
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { email: true, name: true },
-  });
-  const ownerName = resolveDisplayName(user.name, user.email);
-  const content = buildOwnerWelcomeEmail({ ownerName, workspaceName });
+function resolveFirstName(name: string | null, email: string): string {
+  const firstWord = name?.trim().split(/\s+/)[0];
+  return firstWord ? firstWord : email.split("@")[0];
+}
+
+export async function sendWelcomeEmail(userId: string): Promise<void> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, name: true } });
+  const content = buildWelcomeEmail({ firstName: resolveFirstName(user.name, user.email) });
   const recipient: EmailRecipient = { name: user.name ?? undefined, address: user.email };
   await sendEmail({ from: getDefaultSender(), to: [recipient], ...content });
 }
 
-export async function sendMailboxConnectInviteEmail(recipientEmail: string, teamName: string, inviteUrl: string): Promise<void> {
-  const content = buildMailboxConnectInviteEmail({ teamName, inviteUrl });
-  await sendEmail({
-    from: getDefaultSender(),
-    to: [{ address: recipientEmail }],
-    ...content,
-  });
+export type MailboxInviteDelivery = {
+  recipientEmail: string;
+  teamId: string;
+  inviterUserId: string;
+  inviteUrl: string;
+};
+
+async function loadInviteParties(teamId: string, inviterUserId: string) {
+  const team = await prisma.team.findUniqueOrThrow({ where: { id: teamId }, select: { name: true } });
+  const inviter = await prisma.user.findUniqueOrThrow({ where: { id: inviterUserId }, select: { name: true, email: true } });
+  return { teamName: team.name, inviterName: resolveDisplayName(inviter.name, inviter.email) };
+}
+
+export async function sendMailboxConnectInviteEmail(delivery: MailboxInviteDelivery): Promise<void> {
+  const parties = await loadInviteParties(delivery.teamId, delivery.inviterUserId);
+  const content = buildMailboxConnectInviteEmail({ ...parties, inviteUrl: delivery.inviteUrl });
+  await sendEmail({ from: getDefaultSender(), to: [{ address: delivery.recipientEmail }], ...content });
 }

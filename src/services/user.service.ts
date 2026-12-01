@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { startTrialIfEligible } from "./trial.service";
+import { sendWelcomeEmail } from "./email-notifications.service";
 
 export async function findOrCreatePlaceholderUser(email: string): Promise<{ id: string }> {
   const normalized = email.trim().toLowerCase();
@@ -17,6 +18,15 @@ async function upsertUserByEmail(email: string, name?: string) {
 
 export async function findOrCreateAccount(email: string, name?: string) {
   const user = await upsertUserByEmail(email, name);
-  await startTrialIfEligible(user.id);
+  const trialStarted = await startTrialIfEligible(user.id);
+  if (trialStarted) void sendWelcomeEmailSafely(user.id);
   return user;
+}
+
+async function sendWelcomeEmailSafely(userId: string): Promise<void> {
+  try {
+    await sendWelcomeEmail(userId);
+  } catch (error) {
+    console.error("[email] Failed to send welcome email", error);
+  }
 }

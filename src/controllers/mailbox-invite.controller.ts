@@ -9,7 +9,7 @@ import {
   listMailboxConnectInvitesForTeam,
   revokeMailboxConnectInvite,
 } from "../services/mailbox-invite.service";
-import { sendMailboxConnectInviteEmail } from "../services/email-notifications.service";
+import { sendMailboxConnectInviteEmail, type MailboxInviteDelivery } from "../services/email-notifications.service";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,14 +29,9 @@ function normalizeInviteEmail(raw: string): string {
   return trimmed;
 }
 
-async function loadTeamName(teamId: string): Promise<string> {
-  const team = await prisma.team.findUniqueOrThrow({ where: { id: teamId }, select: { name: true } });
-  return team.name;
-}
-
-async function deliverInviteEmail(recipient: string, teamId: string, url: string): Promise<boolean> {
+async function deliverInviteEmail(delivery: MailboxInviteDelivery): Promise<boolean> {
   try {
-    await sendMailboxConnectInviteEmail(recipient, await loadTeamName(teamId), url);
+    await sendMailboxConnectInviteEmail(delivery);
     return true;
   } catch (error) {
     console.error("[email] Failed to send mailbox invite email", error);
@@ -50,7 +45,7 @@ export async function createInvite(req: Request<{ teamId: string }, {}, CreateMa
   const sentToEmail = req.body?.sendToEmail ? normalizeInviteEmail(req.body.sendToEmail) : null;
   const invite = await createMailboxConnectInvite({ teamId, createdByUserId: req.user!.userId, sentToEmail });
   const url = buildPublicInviteUrl(invite.token);
-  const emailed = sentToEmail ? await deliverInviteEmail(sentToEmail, teamId, url) : false;
+  const emailed = sentToEmail ? await deliverInviteEmail({ recipientEmail: sentToEmail, teamId, inviterUserId: req.user!.userId, inviteUrl: url }) : false;
   res.status(201).json({ invite, url, emailed });
 }
 

@@ -1,0 +1,33 @@
+export const MAILBOX_INVITE_EMAIL_HTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="color-scheme" content="light dark"/><meta name="supported-color-schemes" content="light dark"/><title>Connect your mailbox to {{organization_name}}</title>
+<style>a{color:#4b4fc9}@media (max-width:620px){.wl-w{width:100%!important}.wl-p{padding-left:24px!important;padding-right:24px!important}}</style></head>
+<body style="margin:0;padding:0;background:#e9ebf2;">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0;color:#e9ebf2;font-size:1px;line-height:1px;">{{inviter_name}} invited you to connect your Outlook mailbox to {{organization_name}} on Watchlane.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</span>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#e9ebf2"><tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" class="wl-w" style="width:600px;max-width:600px;">
+<tr><td bgcolor="#ffffff" class="wl-p" style="background:#ffffff;border-radius:12px 12px 0 0;padding:22px 40px;border-bottom:1px solid #e6e8ee;"><a href="https://getwatchlane.com" style="text-decoration:none;"><img src="https://www.watchlane.app/logo-wordmark.svg" alt="Watchlane" height="26" style="display:block;height:26px;width:auto;border:0;font-family:Arial,Helvetica,sans-serif;font-size:17px;font-weight:bold;color:#1d2230;"/></a></td></tr>
+<tr><td bgcolor="#23284f" class="wl-p" style="background:#23284f;padding:44px 40px 40px 40px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#34396b" style="background:#34396b;border-radius:20px;padding:5px 12px;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:14px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#c9ccf5;">Mailbox invitation</td></tr></table>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:32px;line-height:38px;mso-line-height-rule:exactly;font-weight:bold;color:#ffffff;letter-spacing:-0.6px;padding-top:18px;">Hi {{first_name}},</div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:28px;mso-line-height-rule:exactly;color:#dfe1f7;padding-top:8px;">You've been invited to connect your mailbox to {{organization_name}} on Watchlane.</div>
+</td></tr>
+<tr><td bgcolor="#ffffff" style="background:#ffffff;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+<tr><td class="wl-p" style="padding:32px 40px 0 40px;"><div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#4d5565;">Watchlane helps your organization monitor customer email response times, identify conversations that need attention, and stay on top of SLA commitments.</div></td></tr>
+<tr><td class="wl-p" style="padding:16px 40px 0 40px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td bgcolor="#eef0fd" style="background:#eef0fd;border:1px solid #d5d8f7;border-radius:10px;padding:28px 28px 30px 28px;">
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:20px;line-height:28px;font-weight:bold;color:#1d2230;letter-spacing:-0.2px;">Connect your Outlook mailbox</div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#4d5565;padding-top:8px;">By connecting your mailbox, you'll help your team gain better visibility into customer email activity and response performance.</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;"><tr><td bgcolor="#4b4fc9" style="background:#4b4fc9;border-radius:8px;"><a href="{{invite_url}}" style="display:block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;">Connect My Mailbox &rarr;</a></td></tr></table>
+</td></tr></table></td></tr>
+<tr><td class="wl-p" style="padding:24px 40px 0 40px;"><div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#4d5565;">Your team can continue working directly in Outlook. Watchlane works alongside your existing workflow.</div></td></tr>
+<tr><td class="wl-p" style="padding:24px 40px 0 40px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td width="110" valign="top" style="padding:12px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:20px;font-weight:bold;color:#7a8191;text-transform:uppercase;letter-spacing:1px;">Invited by</td><td valign="top" style="padding:12px 0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#1d2230;">{{inviter_name}}</td></tr><tr><td width="110" valign="top" style="padding:12px 0;border-top:1px solid #e6e8ee;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:20px;font-weight:bold;color:#7a8191;text-transform:uppercase;letter-spacing:1px;">Organization</td><td valign="top" style="padding:12px 0;border-top:1px solid #e6e8ee;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#1d2230;">{{organization_name}}</td></tr><tr><td colspan="2" style="border-top:1px solid #e6e8ee;font-size:0;line-height:0;height:1px;">&nbsp;</td></tr></table></td></tr>
+<tr><td class="wl-p" style="padding:20px 40px 0 40px;"><div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;mso-line-height-rule:exactly;color:#4d5565;font-size:13px;line-height:20px;color:#7a8191;">If you weren't expecting this invitation, you can safely ignore this email.</div></td></tr>
+<tr><td class="wl-p" style="padding:28px 40px 36px 40px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td style="border-top:1px solid #e6e8ee;padding-top:24px;">
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:26px;font-weight:bold;color:#4b4fc9;">Never miss a customer email again.</div>
+<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:24px;color:#1d2230;padding-top:10px;">The Watchlane Team</div>
+</td></tr></table></td></tr>
+</table></td></tr>
+<tr><td bgcolor="#f5f6fa" class="wl-p" style="background:#f5f6fa;border:1px solid #dde0e7;border-top:0;border-radius:0 0 12px 12px;padding:20px 40px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:19px;color:#7a8191;"><a href="https://getwatchlane.com" style="color:#4b4fc9;font-weight:bold;">getwatchlane.com</a></td></tr>
+</table></td></tr></table></body></html>`;
