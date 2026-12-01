@@ -12,8 +12,7 @@ const required = [
   "MICROSOFT_REDIRECT_URI",
   "ENCRYPTION_KEY",
   "FRONTEND_URL",
-  "MAILGUN_API_KEY",
-  "MAILGUN_DOMAIN",
+  "RESEND_API_KEY",
   "EMAIL_FROM_ADDRESS",
 ] as const;
 
@@ -46,10 +45,8 @@ export const config = {
   encryptionKey: process.env.ENCRYPTION_KEY!,
   frontendUrl: process.env.FRONTEND_URL!,
   adminEmails: parseAdminEmails(process.env.ADMIN_EMAILS),
-  mailgun: {
-    apiKey: process.env.MAILGUN_API_KEY!,
-    domain: process.env.MAILGUN_DOMAIN!,
-    endpoint: process.env.MAILGUN_ENDPOINT,
+  resend: {
+    apiKey: process.env.RESEND_API_KEY!,
   },
   email: {
     fromAddress: process.env.EMAIL_FROM_ADDRESS!,

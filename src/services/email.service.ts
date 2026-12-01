@@ -1,15 +1,11 @@
 import { config } from "../config/env";
-import { MailgunEmailProvider } from "../lib/mailgun-email-provider";
+import { ResendEmailProvider } from "../lib/resend-email-provider";
 import { EmailMessage, EmailProvider, EmailSendResult } from "../types/email-provider";
 
 let cachedProvider: EmailProvider | null = null;
 
 function createEmailProvider(): EmailProvider {
-  return new MailgunEmailProvider(
-    config.mailgun.apiKey,
-    config.mailgun.domain,
-    config.mailgun.endpoint
-  );
+  return new ResendEmailProvider(config.resend.apiKey);
 }
 
 export function getEmailProvider(): EmailProvider {
