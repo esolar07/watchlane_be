@@ -2,7 +2,7 @@ import { prisma } from "../lib/prisma";
 
 const DEFAULT_SLA_MINUTES = 560;
 
-interface ImpactedOrg {
+interface ImpactedTeam {
   teamId: string;
   teamName: string;
   overdueCount: number;
@@ -12,7 +12,7 @@ interface AggregateDashboard {
   windowStart: Date;
   windowEnd: Date;
   totalTeams: number;
-  impactedOrgs: ImpactedOrg[];
+  impactedTeams: ImpactedTeam[];
   totalOpenThreads: number;
   totalOverdue: number;
   totalAtRisk: number;
@@ -38,14 +38,14 @@ export async function getAggregateDashboard(params: AggregateParams): Promise<Ag
 
 function assembleAggregate(
   params: AggregateParams,
-  snapshot: { open: number; overdue: number; atRisk: number; onTrack: number; oldestGapMinutes: number; impactedOrgs: ImpactedOrg[] },
+  snapshot: { open: number; overdue: number; atRisk: number; onTrack: number; oldestGapMinutes: number; impactedTeams: ImpactedTeam[] },
   historical: { avgResponseMinutes: number; slaCompliancePercent: number }
 ): AggregateDashboard {
   return {
     windowStart: params.startDate,
     windowEnd: params.endDate,
     totalTeams: params.teamIds.length,
-    impactedOrgs: snapshot.impactedOrgs,
+    impactedTeams: snapshot.impactedTeams,
     totalOpenThreads: snapshot.open,
     totalOverdue: snapshot.overdue,
     totalAtRisk: snapshot.atRisk,
@@ -62,25 +62,25 @@ async function computeOpenSnapshot(teamIds: string[]) {
   const threads = await loadOpenThreadsAcrossTeams(teamIds);
   const now = Date.now();
   let overdue = 0, atRisk = 0, onTrack = 0, oldestGapMs = 0;
-  const overdueByOrg = new Map<string, { name: string; count: number }>();
+  const overdueByTeam = new Map<string, { name: string; count: number }>();
   for (const thread of threads) {
     const bucket = classifyUrgency(thread, now);
-    if (bucket === "overdue") { overdue++; recordImpactedOrg(overdueByOrg, thread); }
+    if (bucket === "overdue") { overdue++; recordImpactedTeam(overdueByTeam, thread); }
     else if (bucket === "at_risk") atRisk++;
     else onTrack++;
     const elapsedMs = now - thread.lastInboundAt!.getTime();
     if (elapsedMs > oldestGapMs) oldestGapMs = elapsedMs;
   }
-  return { open: threads.length, overdue, atRisk, onTrack, oldestGapMinutes: Math.round(oldestGapMs / 60_000), impactedOrgs: buildImpactedList(overdueByOrg) };
+  return { open: threads.length, overdue, atRisk, onTrack, oldestGapMinutes: Math.round(oldestGapMs / 60_000), impactedTeams: buildImpactedList(overdueByTeam) };
 }
 
-function recordImpactedOrg(map: Map<string, { name: string; count: number }>, thread: OpenThreadForBucketing): void {
+function recordImpactedTeam(map: Map<string, { name: string; count: number }>, thread: OpenThreadForBucketing): void {
   const existing = map.get(thread.teamId);
   if (existing) existing.count++;
   else map.set(thread.teamId, { name: thread.team.name, count: 1 });
 }
 
-function buildImpactedList(map: Map<string, { name: string; count: number }>): ImpactedOrg[] {
+function buildImpactedList(map: Map<string, { name: string; count: number }>): ImpactedTeam[] {
   const entries = Array.from(map.entries()).map(([id, v]) => ({ teamId: id, teamName: v.name, overdueCount: v.count }));
   return entries.sort((a, b) => b.overdueCount - a.overdueCount);
 }
