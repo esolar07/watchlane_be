@@ -113,7 +113,7 @@ function toWorkspaceContext(row: { id: string; name: string; ownerUserId: string
   return { workspaceId: row.id, workspaceName: row.name, role };
 }
 
-function readSelectedWorkspaceId(req: Request): string | undefined {
+export function readSelectedWorkspaceId(req: Request): string | undefined {
   return (req.headers["x-workspace-id"] as string | undefined) ?? (req.query.workspaceId as string | undefined);
 }
 

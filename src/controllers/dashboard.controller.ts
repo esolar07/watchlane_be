@@ -6,6 +6,7 @@ import { getPerformanceReport } from "../services/dashboard-performance.service"
 import { getAggregateDashboard } from "../services/dashboard-aggregate.service";
 import { getTeamDashboard } from "../services/dashboard-team.service";
 import { syncUserMailboxes } from "../jobs/sync-mailboxes";
+import { readSelectedWorkspaceId } from "../middleware/auth";
 import { clampStartToTeamHistory, clampStartToStrictestTeamHistory } from "../services/history-window.service";
 
 export async function getSummary(req: Request, res: Response) {
@@ -167,9 +168,10 @@ export async function getAggregate(req: Request, res: Response) {
     res.status(400).json({ error: range.error });
     return;
   }
-  const teamIds = await loadUserTeamIds(req.user.userId);
+  const selectedWorkspaceId = readSelectedWorkspaceId(req);
+  const teamIds = await loadUserTeamIds(req.user.userId, selectedWorkspaceId);
   if (teamIds.length === 0) {
-    res.status(403).json({ error: "User is not a member of any team" });
+    res.status(403).json({ error: selectedWorkspaceId ? "User is not a member of any team in this workspace" : "User is not a member of any team" });
     return;
   }
   const startDate = await clampStartToStrictestTeamHistory(teamIds, range.start!);
@@ -177,9 +179,9 @@ export async function getAggregate(req: Request, res: Response) {
   res.json(result);
 }
 
-async function loadUserTeamIds(userId: string): Promise<string[]> {
+async function loadUserTeamIds(userId: string, workspaceId?: string): Promise<string[]> {
   const memberships = await prisma.teamMember.findMany({
-    where: { userId },
+    where: { userId, ...(workspaceId ? { team: { workspaceId } } : {}) },
     select: { teamId: true },
   });
   return memberships.map((m) => m.teamId);
