@@ -9,6 +9,7 @@ export type EmailMessage = {
   subject: string;
   text?: string;
   html?: string;
+  idempotencyKey?: string;
 };
 
 export type EmailSendResult = {

@@ -8,8 +8,11 @@
     "start": "node dist/index.js",
     "migrate:folders": "ts-node src/jobs/run-folder-migration.ts",
     "email:test-welcome": "ts-node src/jobs/send-test-welcome.ts",
+    "email:test-weekly": "ts-node src/jobs/send-test-weekly-report.ts",
     "seed:demo": "ts-node src/jobs/seed-demo-threads.ts",
+    "seed:demo-weekly": "ts-node src/jobs/seed-demo-weekly-reports.ts",
     "seed:plans": "ts-node src/jobs/seed-plans.ts",
+    "backfill:sla": "ts-node src/jobs/backfill-sla-records.ts",
     "test": "vitest run"
   },
   "keywords": [],

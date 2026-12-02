@@ -28,6 +28,7 @@ export const PLAN_FEATURES = {
   weekly_reports:    { decode: decodeBool,           encode: encodeBool,           defaultValue: false },
   folder_monitoring: { decode: decodeBool,           encode: encodeBool,           defaultValue: false },
   priority_support:  { decode: decodeBool,           encode: encodeBool,           defaultValue: false },
+  mailbox_reporting_full: { decode: decodeBool,      encode: encodeBool,           defaultValue: false },
 } as const;
 
 export type PlanFeatureKey = keyof typeof PLAN_FEATURES;

@@ -1,13 +1,8 @@
 import { prisma } from "../lib/prisma";
-import { config } from "../config/env";
-import { sendEmail } from "./email.service";
+import { getDefaultSender, sendEmail } from "./email.service";
 import { buildWelcomeEmail } from "../lib/email-templates/welcome";
 import { buildMailboxConnectInviteEmail } from "../lib/email-templates/mailbox-invite";
 import { EmailRecipient } from "../types/email-provider";
-
-function getDefaultSender(): EmailRecipient {
-  return { name: config.email.fromName, address: config.email.fromAddress };
-}
 
 function resolveDisplayName(name: string | null, email: string): string {
   const trimmed = name?.trim();

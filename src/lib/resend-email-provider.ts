@@ -1,5 +1,6 @@
 import { Resend, type CreateEmailOptions } from "resend";
 import { EmailMessage, EmailProvider, EmailRecipient, EmailSendResult } from "../types/email-provider";
+import { EmailDeliveryError, providerErrorCode } from "./email-delivery-error";
 
 function formatRecipient(recipient: EmailRecipient): string {
   if (!recipient.name) return recipient.address;
@@ -29,8 +30,14 @@ export class ResendEmailProvider implements EmailProvider {
   }
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
-    const { data, error } = await this.client.emails.send(buildResendPayload(message));
-    if (error) throw new Error(`Resend failed to send email: ${describeResendError(error)}`);
+    const { data, error } = await this.sendThroughResend(message);
+    if (error) throw new EmailDeliveryError(`Resend failed to send email: ${describeResendError(error)}`, providerErrorCode(error.name), error.statusCode ?? null);
     return { id: data?.id ?? "", provider: "resend" };
+  }
+
+  private sendThroughResend(message: EmailMessage) {
+    const payload = buildResendPayload(message);
+    if (!message.idempotencyKey) return this.client.emails.send(payload);
+    return this.client.emails.send(payload, { idempotencyKey: message.idempotencyKey });
   }
 }

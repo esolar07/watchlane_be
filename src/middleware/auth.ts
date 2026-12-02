@@ -113,6 +113,29 @@ function toWorkspaceContext(row: { id: string; name: string; ownerUserId: string
   return { workspaceId: row.id, workspaceName: row.name, role };
 }
 
+export async function attachReportingWorkspaceContext(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) { res.status(401).json({ error: "Authentication required" }); return; }
+  const accessible = await loadWorkspacesIncludingTeamAccess(req.user.userId);
+  const selectedId = readSelectedWorkspaceId(req);
+  const picked = pickAccessibleWorkspace(accessible, selectedId);
+  if (!picked) { respondWorkspacePickFailure(res, accessible, selectedId); return; }
+  req.workspace = picked;
+  next();
+}
+
+async function loadWorkspacesIncludingTeamAccess(userId: string): Promise<WorkspaceContext[]> {
+  const rows = await prisma.workspace.findMany({
+    where: { OR: [{ ownerUserId: userId }, { members: { some: { userId } } }, { teams: { some: { members: { some: { userId } } } } }] },
+    select: { id: true, name: true, ownerUserId: true, members: { where: { userId }, select: { role: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  return rows.map((w) => toWorkspaceContext(withTeamOnlyAccessAsMember(w), userId));
+}
+
+function withTeamOnlyAccessAsMember<T extends { members: { role: WorkspaceAccessRole }[] }>(row: T): T {
+  return row.members.length > 0 ? row : { ...row, members: [{ role: "MEMBER" }] };
+}
+
 export function readSelectedWorkspaceId(req: Request): string | undefined {
   return (req.headers["x-workspace-id"] as string | undefined) ?? (req.query.workspaceId as string | undefined);
 }

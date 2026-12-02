@@ -1,6 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { ingestMessageFromFolder } from "./message-sync.service";
-import { recomputeThreadCoverage } from "./thread-coverage.service";
+import { refreshThreadCoverageAndSla } from "./sla-record.service";
 import type { NormalizedMessage } from "../types/microsoft";
 import type { EmailFolder } from "../generated/prisma/client";
 
@@ -24,7 +24,7 @@ export async function backfillFolder(folderId: string, opts: BackfillOptions): P
   const messages = await opts.fetcher(folder.externalId, since);
   const inWindow = filterAndSortMessages(messages, since);
   const threadIds = await ingestAllMessages(account, folder, inWindow);
-  for (const threadId of threadIds) await recomputeThreadCoverage(threadId);
+  for (const threadId of threadIds) await refreshThreadCoverageAndSla(threadId);
 }
 
 async function ingestAllMessages(

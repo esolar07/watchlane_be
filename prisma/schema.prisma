@@ -78,37 +78,67 @@ enum RuleScopeKind {
   FOLDER
 }
 
+enum SlaRecordStatus {
+  PENDING
+  MET
+  BREACHED
+  EXCLUDED
+}
+
+enum ReportType {
+  WORKSPACE_WEEKLY
+}
+
+enum ReportFrequency {
+  WEEKLY
+}
+
+enum WeeklyReportStatus {
+  GENERATED
+  DELIVERED
+  DELIVERY_FAILED
+}
+
+enum ReportDeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 //////////////////////////////////////////////////////
 // MODELS
 //////////////////////////////////////////////////////
 model User {
-  id                   String            @id @default(uuid())
-  email                String            @unique
-  name                 String?
-  currentPlanId        String?
-  trialStartedAt       DateTime?
-  trialEndsAt          DateTime?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
-  currentPlan          Plan?             @relation("UserCurrentPlan", fields: [currentPlanId], references: [id])
-  ownedWorkspaces      Workspace[]       @relation("WorkspaceOwner")
-  teamMemberships      TeamMember[]
-  workspaceMemberships WorkspaceMember[]
-  emailAccounts        EmailAccount[]
+  id                           String                 @id @default(uuid())
+  email                        String                 @unique
+  name                         String?
+  currentPlanId                String?
+  trialStartedAt               DateTime?
+  trialEndsAt                  DateTime?
+  createdAt                    DateTime               @default(now())
+  updatedAt                    DateTime               @updatedAt
+  currentPlan                  Plan?                  @relation("UserCurrentPlan", fields: [currentPlanId], references: [id])
+  ownedWorkspaces              Workspace[]            @relation("WorkspaceOwner")
+  teamMemberships              TeamMember[]
+  workspaceMemberships         WorkspaceMember[]
+  emailAccounts                EmailAccount[]
   createdMailboxConnectInvites MailboxConnectInvite[] @relation("MailboxInviteCreatedBy")
 
   @@index([currentPlanId])
 }
 
 model Workspace {
-  id          String            @id @default(cuid())
-  name        String
-  ownerUserId String
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  owner       User              @relation("WorkspaceOwner", fields: [ownerUserId], references: [id])
-  members     WorkspaceMember[]
-  teams       Team[]
+  id                  String               @id @default(cuid())
+  name                String
+  ownerUserId         String
+  timezone            String               @default("America/New_York")
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  owner               User                 @relation("WorkspaceOwner", fields: [ownerUserId], references: [id])
+  members             WorkspaceMember[]
+  teams               Team[]
+  reportSubscriptions ReportSubscription[]
+  weeklyReports       WeeklyReport[]
 
   @@index([ownerUserId])
 }
@@ -127,22 +157,23 @@ model WorkspaceMember {
 }
 
 model Team {
-  id            String           @id @default(cuid())
-  workspaceId   String
-  name          String
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  workspace     Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
-  members       TeamMember[]
-  rules         MonitoringRule[]
-  threads       Thread[]
-  emailAccounts EmailAccount[]
-  folders       EmailFolder[]
-  messages      Message[]
-  evaluations   Evaluation[]
-  alerts        Alert[]
-  settings      TeamSettings?
+  id                    String                 @id @default(cuid())
+  workspaceId           String
+  name                  String
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  workspace             Workspace              @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  members               TeamMember[]
+  rules                 MonitoringRule[]
+  threads               Thread[]
+  emailAccounts         EmailAccount[]
+  folders               EmailFolder[]
+  messages              Message[]
+  evaluations           Evaluation[]
+  alerts                Alert[]
+  settings              TeamSettings?
   mailboxConnectInvites MailboxConnectInvite[]
+  slaRecords            SlaRecord[]
 
   @@index([workspaceId])
 }
@@ -176,6 +207,7 @@ model EmailAccount {
   threads          Thread[]
   folders          EmailFolder[]
   scopedRules      MonitoringRule[] @relation("RuleAccountScope")
+  slaRecords       SlaRecord[]
 
   @@unique([provider, emailAddress, teamId])
 }
@@ -248,6 +280,7 @@ model Thread {
   messages             Message[]
   evaluations          Evaluation[]
   alerts               Alert[]
+  slaRecords           SlaRecord[]
 
   @@unique([emailAccountId, externalThreadId])
   @@index([teamId])
@@ -347,17 +380,17 @@ model AuditLog {
 }
 
 model Plan {
-  id          String        @id @default(cuid())
-  slug        String        @unique
-  name        String
-  description String?
-  isActive    Boolean       @default(true)
-  sortOrder   Int           @default(0)
+  id                String        @id @default(cuid())
+  slug              String        @unique
+  name              String
+  description       String?
+  isActive          Boolean       @default(true)
+  sortOrder         Int           @default(0)
   monthlyPriceCents Int?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  features    PlanFeature[]
-  users       User[]        @relation("UserCurrentPlan")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  features          PlanFeature[]
+  users             User[]        @relation("UserCurrentPlan")
 }
 
 model PlanFeature {
@@ -394,4 +427,104 @@ model TeamSettings {
   updatedAt DateTime @updatedAt
 
   team Team @relation(fields: [teamId], references: [id])
+}
+
+// One SLA cycle: opened by the first unanswered tracked inbound message,
+// closed by the first tracked outbound reply after it. Outcomes are immutable
+// history: slaMinutes/deadlineAt are captured when the cycle is first recorded.
+model SlaRecord {
+  id                    String          @id @default(cuid())
+  teamId                String
+  threadId              String
+  emailAccountId        String
+  openingMessageId      String          @unique
+  receivedAt            DateTime
+  slaMinutes            Int
+  deadlineAt            DateTime
+  firstResponseAt       DateTime?
+  resolvedAt            DateTime?
+  status                SlaRecordStatus @default(PENDING)
+  breachedAt            DateTime?
+  breachDurationSeconds Int?
+  reconstructed         Boolean         @default(false)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  team                  Team            @relation(fields: [teamId], references: [id])
+  thread                Thread          @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  emailAccount          EmailAccount    @relation(fields: [emailAccountId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, receivedAt])
+  @@index([teamId, status, receivedAt])
+  @@index([emailAccountId, receivedAt])
+  @@index([threadId, receivedAt])
+  @@index([status, deadlineAt])
+}
+
+// One consolidated weekly report email per workspace. The delivery timezone
+// is the workspace's own Workspace.timezone.
+model ReportSubscription {
+  id           String            @id @default(cuid())
+  workspaceId  String
+  reportType   ReportType        @default(WORKSPACE_WEEKLY)
+  enabled      Boolean           @default(false)
+  frequency    ReportFrequency   @default(WEEKLY)
+  dayOfWeek    Int               @default(1)
+  deliveryTime String            @default("08:00")
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  recipients   ReportRecipient[]
+
+  @@unique([workspaceId, reportType])
+  @@index([enabled])
+}
+
+model ReportRecipient {
+  id             String             @id @default(cuid())
+  subscriptionId String
+  userId         String?
+  email          String
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  subscription   ReportSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, email])
+}
+
+model WeeklyReport {
+  id             String             @id @default(cuid())
+  workspaceId    String
+  reportType     ReportType         @default(WORKSPACE_WEEKLY)
+  periodStart    DateTime
+  periodEnd      DateTime
+  timezone       String
+  generatedAt    DateTime
+  metrics        Json
+  status         WeeklyReportStatus @default(GENERATED)
+  idempotencyKey String             @unique
+  createdAt      DateTime           @default(now())
+  workspace      Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries     ReportDelivery[]
+
+  @@index([workspaceId, periodStart])
+}
+
+model ReportDelivery {
+  id                String               @id @default(cuid())
+  weeklyReportId    String
+  userId            String?
+  recipientEmail    String
+  deliveryStatus    ReportDeliveryStatus @default(PENDING)
+  providerMessageId String?
+  sentAt            DateTime?
+  attemptCount      Int                  @default(0)
+  nextAttemptAt     DateTime             @default(now())
+  errorCode         String?
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  weeklyReport      WeeklyReport         @relation(fields: [weeklyReportId], references: [id], onDelete: Cascade)
+
+  @@unique([weeklyReportId, recipientEmail])
+  @@index([weeklyReportId, deliveryStatus])
+  @@index([deliveryStatus, nextAttemptAt])
 }

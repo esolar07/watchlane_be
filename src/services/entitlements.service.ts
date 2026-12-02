@@ -135,6 +135,10 @@ export async function assertFeatureForTeam(teamId: string, key: PlanFeatureKey):
   enforceFeature(await getEntitlementsByOrg(teamId), key);
 }
 
+export async function assertActivePlan(workspaceId: string): Promise<void> {
+  requirePaidPlan(await getEntitlements(workspaceId));
+}
+
 export async function assertWithinLimit(workspaceId: string, key: PlanFeatureKey, currentCount: number): Promise<void> {
   enforceLimit(await getEntitlements(workspaceId), key, currentCount);
 }

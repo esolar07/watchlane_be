@@ -1,3 +1,4 @@
+import { formatDuration } from "../lib/time";
 import { prisma } from "../lib/prisma";
 
 const DEFAULT_SLA_MINUTES = 560;
@@ -101,13 +102,13 @@ async function loadOpenThreadsAcrossTeams(teamIds: string[]) {
   });
 }
 
-interface OpenThreadForBucketing {
+export interface OpenThreadForBucketing {
   teamId: string;
   lastInboundAt: Date | null;
   team: { name: string; settings: { slaMinutes: number } | null };
 }
 
-function classifyUrgency(thread: OpenThreadForBucketing, now: number): "overdue" | "at_risk" | "on_track" {
+export function classifyUrgency(thread: OpenThreadForBucketing, now: number): "overdue" | "at_risk" | "on_track" {
   const slaMin = thread.team.settings?.slaMinutes ?? DEFAULT_SLA_MINUTES;
   const slaMs = slaMin * 60_000;
   const elapsedMs = now - thread.lastInboundAt!.getTime();
@@ -140,16 +141,4 @@ function summarizeHistorical(threads: { firstResponseMinutes: number | null; had
   const slaCompliancePercent = total > 0 ? Math.round((covered / total) * 10000) / 100 : 0;
   const avgResponseMinutes = total > 0 ? Math.round(sumMinutes / total) : 0;
   return { avgResponseMinutes, slaCompliancePercent };
-}
-
-function formatDuration(minutes: number): string {
-  if (minutes <= 0) return "0m";
-  const days = Math.floor(minutes / (24 * 60));
-  const hours = Math.floor((minutes % (24 * 60)) / 60);
-  const mins = minutes % 60;
-  const parts: string[] = [];
-  if (days > 0) parts.push(`${days}d`);
-  if (hours > 0) parts.push(`${hours}h`);
-  if (mins > 0 || parts.length === 0) parts.push(`${mins}m`);
-  return parts.join(" ");
 }

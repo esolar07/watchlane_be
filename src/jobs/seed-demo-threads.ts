@@ -1,19 +1,12 @@
 import { prisma } from "../lib/prisma";
-import { recomputeThreadCoverage } from "../services/thread-coverage.service";
+import { refreshThreadCoverageAndSla } from "../services/sla-record.service";
+import { DEFAULT_SLA_MINUTES } from "../config/sla";
+import { buildGeneratedScenarios, DemoScenario, DemoTurn } from "./demo-history-scenarios";
 import type { EmailFolder, MessageDirection } from "../generated/prisma/client";
 
 const DEMO_THREAD_PREFIX = "demo-seed-";
 const DEMO_ACCOUNT_EMAIL = process.argv.find((arg) => arg.includes("@")) ?? "wl_test_acct_2@outlook.com";
 const SHOULD_ONLY_CLEAR = process.argv.includes("--clear");
-
-type DemoTurn = [direction: "in" | "out", minutesAfterStart: number, body: string];
-
-interface DemoScenario {
-  subject: string;
-  customerEmail: string;
-  startedHoursAgo: number;
-  turns: DemoTurn[];
-}
 
 interface DemoMailbox {
   id: string;
@@ -55,8 +48,14 @@ async function main(): Promise<void> {
   const removedCount = await clearDemoThreads(mailbox.id);
   console.log(`[demo-seed] Removed ${removedCount} existing demo thread(s) from ${mailbox.emailAddress}`);
   if (SHOULD_ONLY_CLEAR) return;
-  for (const [index, scenario] of DEMO_SCENARIOS.entries()) await createDemoThread(mailbox, scenario, index);
-  console.log(`[demo-seed] Created ${DEMO_SCENARIOS.length} demo thread(s) for ${mailbox.emailAddress}`);
+  const scenarios = [...DEMO_SCENARIOS, ...buildGeneratedScenarios(await loadTeamSlaMinutes(mailbox.teamId))];
+  for (const [index, scenario] of scenarios.entries()) await createDemoThread(mailbox, scenario, index);
+  console.log(`[demo-seed] Created ${scenarios.length} demo thread(s) for ${mailbox.emailAddress}`);
+}
+
+async function loadTeamSlaMinutes(teamId: string): Promise<number> {
+  const settings = await prisma.teamSettings.findUnique({ where: { teamId }, select: { slaMinutes: true } });
+  return settings?.slaMinutes ?? DEFAULT_SLA_MINUTES;
 }
 
 async function loadDemoMailbox(emailAddress: string): Promise<DemoMailbox> {
@@ -84,7 +83,7 @@ async function createDemoThread(mailbox: DemoMailbox, scenario: DemoScenario, in
   const folderIds = [...new Set(messages.map((message) => message.folderId))];
   const lastMessageAt = messages[messages.length - 1].sentAt;
   const thread = await prisma.thread.create({ data: { teamId: mailbox.teamId, emailAccountId: mailbox.id, externalThreadId, subject: scenario.subject, lastMessageAt, folderIds, messages: { create: messages } } });
-  await recomputeThreadCoverage(thread.id);
+  await refreshThreadCoverageAndSla(thread.id);
 }
 
 function buildDemoMessage(mailbox: DemoMailbox, scenario: DemoScenario, turn: DemoTurn, externalId: string, startedAt: Date) {

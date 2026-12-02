@@ -6,7 +6,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     globalSetup: ["tests/global-setup.ts"],
     setupFiles: ["tests/setup-mocks.ts"],
-    env: { DATABASE_URL: TEST_DATABASE_URL, ADMIN_EMAILS: "admin@watchlane.test" },
+    env: { DATABASE_URL: TEST_DATABASE_URL, ADMIN_EMAILS: "admin@watchlane.test", EMAIL_REPORTS_FROM_ADDRESS: "reports@watchlane.test" },
     fileParallelism: false,
     testTimeout: 20000,
   },

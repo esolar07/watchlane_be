@@ -51,5 +51,9 @@ export const config = {
   email: {
     fromAddress: process.env.EMAIL_FROM_ADDRESS!,
     fromName: process.env.EMAIL_FROM_NAME ?? "Watchlane",
+    reportsFromAddress: process.env.EMAIL_REPORTS_FROM_ADDRESS ?? process.env.EMAIL_FROM_ADDRESS!,
+    assetsBaseUrl: process.env.EMAIL_ASSETS_BASE_URL ?? "https://www.watchlane.app",
+    lightLogo: process.env.LIGHT_LOGO ?? "logo-wordmark.png",
+    darkLogo: process.env.DARK_LOGO ?? "logo-wordmark-dark-bg.png",
   },
 } as const;

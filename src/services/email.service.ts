@@ -1,6 +1,6 @@
 import { config } from "../config/env";
 import { ResendEmailProvider } from "../lib/resend-email-provider";
-import { EmailMessage, EmailProvider, EmailSendResult } from "../types/email-provider";
+import { EmailMessage, EmailProvider, EmailRecipient, EmailSendResult } from "../types/email-provider";
 
 let cachedProvider: EmailProvider | null = null;
 
@@ -15,4 +15,12 @@ export function getEmailProvider(): EmailProvider {
 
 export async function sendEmail(message: EmailMessage): Promise<EmailSendResult> {
   return getEmailProvider().send(message);
+}
+
+export function getDefaultSender(): EmailRecipient {
+  return { name: config.email.fromName, address: config.email.fromAddress };
+}
+
+export function getReportsSender(): EmailRecipient {
+  return { name: config.email.fromName, address: config.email.reportsFromAddress };
 }

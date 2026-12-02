@@ -1,6 +1,7 @@
 import { EmailMessage } from "../../types/email-provider";
 import { fillHtmlTemplate } from "./fill-template";
 import { WELCOME_EMAIL_HTML } from "./welcome-html";
+import { lightLogoUrl } from "./email-assets";
 
 type WelcomeContext = {
   firstName: string;
@@ -22,6 +23,6 @@ export function buildWelcomeEmail(ctx: WelcomeContext): Omit<EmailMessage, "from
   return {
     subject: "Welcome to Watchlane",
     text: buildTextBody(ctx),
-    html: fillHtmlTemplate(WELCOME_EMAIL_HTML, { first_name: ctx.firstName }),
+    html: fillHtmlTemplate(WELCOME_EMAIL_HTML, { first_name: ctx.firstName, logo_url: lightLogoUrl() }),
   };
 }

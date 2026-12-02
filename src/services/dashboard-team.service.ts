@@ -1,3 +1,4 @@
+import { formatDuration } from "../lib/time";
 import { prisma } from "../lib/prisma";
 import { getPerformanceReport } from "./dashboard-performance.service";
 import { resolveMailboxOwnerName } from "../lib/mailbox-owner";
@@ -276,18 +277,6 @@ function pickPrimaryFolderPath(folderIds: string[], pathsById: Map<string, strin
   const paths = folderIds.map((id) => pathsById.get(id)).filter((p): p is string => Boolean(p));
   if (paths.length === 0) return null;
   return paths.sort()[0];
-}
-
-function formatDuration(minutes: number): string {
-  if (minutes <= 0) return "0m";
-  const days = Math.floor(minutes / (24 * 60));
-  const hours = Math.floor((minutes % (24 * 60)) / 60);
-  const mins = minutes % 60;
-  const parts: string[] = [];
-  if (days > 0) parts.push(`${days}d`);
-  if (hours > 0) parts.push(`${hours}h`);
-  if (mins > 0 || parts.length === 0) parts.push(`${mins}m`);
-  return parts.join(" ");
 }
 
 function formatSlaCountdown(slaCountdownMin: number): string {

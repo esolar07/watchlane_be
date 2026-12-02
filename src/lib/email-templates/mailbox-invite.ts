@@ -1,5 +1,6 @@
 import { EmailMessage } from "../../types/email-provider";
 import { fillHtmlTemplate } from "./fill-template";
+import { lightLogoUrl } from "./email-assets";
 import { MAILBOX_INVITE_EMAIL_HTML } from "./mailbox-invite-html";
 
 const UNKNOWN_RECIPIENT_GREETING_NAME = "there";
@@ -28,6 +29,7 @@ function buildHtmlBody(ctx: MailboxInviteContext): string {
     organization_name: ctx.teamName,
     inviter_name: ctx.inviterName,
     invite_url: ctx.inviteUrl,
+    logo_url: lightLogoUrl(),
   });
 }
 

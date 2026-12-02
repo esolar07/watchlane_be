@@ -4,7 +4,7 @@ import { GRAPH_BASE, fetchAllPages } from "../lib/microsoft-graph";
 import { syncFolderTree } from "./folder-sync.service";
 import { listEffectiveMonitoredFolders } from "./folder-monitoring.service";
 import { ingestMessageFromFolder } from "./message-sync.service";
-import { recomputeThreadCoverage } from "./thread-coverage.service";
+import { refreshThreadCoverageAndSla } from "./sla-record.service";
 import { detectDismissedThreads } from "./dismiss-detection.service";
 import type { EmailFolder } from "../generated/prisma/client";
 import {
@@ -99,5 +99,5 @@ async function syncMessagesFromFolder(
     });
     touchedThreads.add(threadId);
   }
-  for (const threadId of touchedThreads) await recomputeThreadCoverage(threadId);
+  for (const threadId of touchedThreads) await refreshThreadCoverageAndSla(threadId);
 }
