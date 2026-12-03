@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { prisma } from "../lib/prisma";
-import { invalidateAll, invalidateForUser } from "../services/entitlements.service";
+import { invalidateAll } from "../services/entitlements.service";
+import { assignPlanToUser } from "../services/plan-assignment.service";
 import { isKnownFeatureKey, PLAN_FEATURES, PlanFeatureKey } from "../config/plan-features";
 import { PlanInUseError, PlanNotFoundError, ValidationError } from "../lib/errors";
 
@@ -116,7 +117,7 @@ const ASSIGNED_USER_SELECT = { id: true, email: true, currentPlan: { select: { s
 
 export async function assignUserPlan(req: Request<{ userId: string }, {}, AssignUserPlanBody>, res: Response) {
   const plan = await findAssignablePlan(req.body?.slug);
-  const user = await prisma.user.update({ where: { id: req.params.userId }, data: { currentPlanId: plan.id, trialEndsAt: null }, select: ASSIGNED_USER_SELECT });
-  await invalidateForUser(user.id);
+  await assignPlanToUser(req.params.userId, plan.id);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.params.userId }, select: ASSIGNED_USER_SELECT });
   res.json({ user });
 }

@@ -54,3 +54,36 @@ export class NotAuthorizedError extends HttpError {
     super(403, message, { error: message });
   }
 }
+
+export class PaymentOverdueError extends HttpError {
+  constructor(gracePeriodEndedAt: Date) {
+    const message = "Your last payment failed and the grace period has ended. Update your payment method to restore access. Your data is safe.";
+    super(402, message, { error: message, code: "PAYMENT_OVERDUE", gracePeriodEndedAt: gracePeriodEndedAt.toISOString() });
+  }
+}
+
+export class BillingNotConfiguredError extends HttpError {
+  constructor() {
+    super(503, "Billing is not configured", { error: "Billing is not available right now. Please try again later.", code: "BILLING_NOT_CONFIGURED" });
+  }
+}
+
+export class AlreadySubscribedError extends HttpError {
+  constructor() {
+    const message = "You already have an active subscription. Use Manage billing to change or cancel it.";
+    super(409, message, { error: message, code: "ALREADY_SUBSCRIBED" });
+  }
+}
+
+export class BillingAccountNotFoundError extends HttpError {
+  constructor() {
+    const message = "No billing account yet. Choose a plan to start a subscription.";
+    super(404, message, { error: message, code: "BILLING_ACCOUNT_NOT_FOUND" });
+  }
+}
+
+export class InvalidWebhookSignatureError extends HttpError {
+  constructor() {
+    super(400, "Invalid Stripe webhook signature", { error: "Invalid signature" });
+  }
+}

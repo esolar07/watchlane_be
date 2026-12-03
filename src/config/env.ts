@@ -23,6 +23,11 @@ if (missing.length > 0) {
   );
 }
 
+function parsePositiveInteger(raw: string | undefined, fallback: number): number {
+  const parsed = parseInt(raw ?? "", 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 function parseAdminEmails(raw: string | undefined): readonly string[] {
   if (!raw) return [];
   return raw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
@@ -55,5 +60,15 @@ export const config = {
     assetsBaseUrl: process.env.EMAIL_ASSETS_BASE_URL ?? "https://www.watchlane.app",
     lightLogo: process.env.LIGHT_LOGO ?? "logo-wordmark.png",
     darkLogo: process.env.DARK_LOGO ?? "logo-wordmark-dark-bg.png",
+  },
+  stripe: {
+    secretKey: process.env.STRIPE_SECRET_KEY,
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+    priceIdsByPlanSlug: {
+      starter: process.env.STRIPE_PRICE_STARTER,
+      pro: process.env.STRIPE_PRICE_PRO,
+      pro_plus: process.env.STRIPE_PRICE_PRO_PLUS,
+    } as Record<string, string | undefined>,
+    paymentGracePeriodDays: parsePositiveInteger(process.env.PAYMENT_GRACE_PERIOD_DAYS, 7),
   },
 } as const;

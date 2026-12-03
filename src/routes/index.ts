@@ -10,6 +10,7 @@ import entitlementsRoutes from "./entitlements.routes";
 import workspaceRoutes from "./workspace.routes";
 import meRoutes from "./me.routes";
 import reportRoutes from "./report.routes";
+import billingRoutes from "./billing.routes";
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.use(planRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/teams", teamRoutes);
 router.use("/reports", reportRoutes);
+router.use("/billing", billingRoutes);
 router.use(emailAccountRoutes);
 router.use(folderRoutes);
 router.use(ruleRoutes);

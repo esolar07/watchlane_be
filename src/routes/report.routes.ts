@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticate, attachReportingWorkspaceContext } from "../middleware/auth";
+import { requireActivePlan } from "../middleware/entitlements";
 import {
   listMailboxReports,
   getMailboxReport,
@@ -13,7 +14,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate, attachReportingWorkspaceContext);
+router.use(authenticate, attachReportingWorkspaceContext, requireActivePlan);
 router.get("/mailboxes", listMailboxReports);
 router.get("/mailboxes/:mailboxId", getMailboxReport);
 router.get("/weekly", getWorkspaceWeeklyReport);

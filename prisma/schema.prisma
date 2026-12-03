@@ -115,6 +115,7 @@ model User {
   currentPlanId                String?
   trialStartedAt               DateTime?
   trialEndsAt                  DateTime?
+  stripeCustomerId             String?                @unique
   createdAt                    DateTime               @default(now())
   updatedAt                    DateTime               @updatedAt
   currentPlan                  Plan?                  @relation("UserCurrentPlan", fields: [currentPlanId], references: [id])
@@ -123,6 +124,7 @@ model User {
   workspaceMemberships         WorkspaceMember[]
   emailAccounts                EmailAccount[]
   createdMailboxConnectInvites MailboxConnectInvite[] @relation("MailboxInviteCreatedBy")
+  subscription                 Subscription?
 
   @@index([currentPlanId])
 }
@@ -527,4 +529,27 @@ model ReportDelivery {
   @@unique([weeklyReportId, recipientEmail])
   @@index([weeklyReportId, deliveryStatus])
   @@index([deliveryStatus, nextAttemptAt])
+}
+
+// Local mirror of the user's Stripe subscription, kept current by verified webhooks.
+// User.currentPlanId stays the source of truth for entitlements.
+model Subscription {
+  id                   String    @id @default(cuid())
+  userId               String    @unique
+  stripeSubscriptionId String    @unique
+  status               String
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
+  paymentFailedAt      DateTime?
+  gracePeriodEndsAt    DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Stripe event ids already processed, so redelivered webhooks are ignored.
+model StripeWebhookEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
 }

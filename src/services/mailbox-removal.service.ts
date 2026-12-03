@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma";
 import { HttpError, NotAuthorizedError } from "../lib/errors";
 import type { TeamRole } from "../generated/prisma/client";
+import { assertActivePlanForTeam } from "./entitlements.service";
 
 const MAILBOX_MANAGER_ROLES: TeamRole[] = ["OWNER", "ADMIN"];
 const MAILBOX_NOT_FOUND = "Email account not found";
@@ -37,5 +38,6 @@ export async function removeMailbox(userId: string, emailAccountId: string): Pro
   const mailbox = await findMailbox(emailAccountId);
   const role = await findRoleInTeam(userId, mailbox.teamId);
   assertMayRemoveMailbox(userId, role, mailbox.userId);
+  await assertActivePlanForTeam(mailbox.teamId);
   await deleteMailboxAndHistory(mailbox.id);
 }

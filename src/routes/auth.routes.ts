@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticate, attachTeamContext, requireRole } from "../middleware/auth";
+import { requireActivePlan } from "../middleware/entitlements";
 import {
   getAuthUrls,
   googleCallback,
@@ -24,6 +25,7 @@ router.get(
   authenticate,
   attachTeamContext,
   requireRole("OWNER", "ADMIN", "MEMBER"),
+  requireActivePlan,
   getMailboxConnectUrl
 );
 

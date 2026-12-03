@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticate, attachWorkspaceContext } from "../middleware/auth";
+import { requireActivePlanForTeam } from "../middleware/entitlements";
 import { listTeams, createTeam, getTeam, updateTeam } from "../controllers/team.controller";
 import { listTeamMembers, addTeamMember, updateTeamMember, removeTeamMember } from "../controllers/team-member.controller";
 import mailboxInviteRoutes from "./mailbox-invite.routes";
@@ -8,14 +9,17 @@ const router = Router();
 
 router.get("/", authenticate, listTeams);
 router.post("/", authenticate, attachWorkspaceContext, createTeam);
-router.get("/:id", authenticate, getTeam);
-router.put("/:id", authenticate, updateTeam);
+const requireTeamPlan = requireActivePlanForTeam("id");
+const requireMemberTeamPlan = requireActivePlanForTeam("teamId");
 
-router.get("/:teamId/members", authenticate, listTeamMembers);
-router.post("/:teamId/members", authenticate, addTeamMember);
-router.patch("/:teamId/members/:memberId", authenticate, updateTeamMember);
-router.delete("/:teamId/members/:memberId", authenticate, removeTeamMember);
+router.get("/:id", authenticate, requireTeamPlan, getTeam);
+router.put("/:id", authenticate, requireTeamPlan, updateTeam);
 
-router.use("/:teamId/mailbox-invites", mailboxInviteRoutes);
+router.get("/:teamId/members", authenticate, requireMemberTeamPlan, listTeamMembers);
+router.post("/:teamId/members", authenticate, requireMemberTeamPlan, addTeamMember);
+router.patch("/:teamId/members/:memberId", authenticate, requireMemberTeamPlan, updateTeamMember);
+router.delete("/:teamId/members/:memberId", authenticate, requireMemberTeamPlan, removeTeamMember);
+
+router.use("/:teamId/mailbox-invites", authenticate, requireMemberTeamPlan, mailboxInviteRoutes);
 
 export default router;

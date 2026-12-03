@@ -8,8 +8,9 @@ import {
   defaultFeatureValue,
   isLimitFeature,
 } from "../config/plan-features";
-import { FeatureNotAvailableError, LimitReachedError, SubscriptionRequiredError, TrialExpiredError } from "../lib/errors";
+import { FeatureNotAvailableError, LimitReachedError, PaymentOverdueError, SubscriptionRequiredError, TrialExpiredError } from "../lib/errors";
 import { hasTrialExpired } from "../config/trial";
+import { hasGracePeriodEnded } from "../config/billing";
 
 export interface PlanIdentity {
   slug: string;
@@ -19,6 +20,8 @@ export interface PlanIdentity {
 export interface Entitlements {
   plan: PlanIdentity | null;
   trialEndsAt: Date | null;
+  /** Set while a failed payment is being retried; access ends at this moment. */
+  gracePeriodEndsAt: Date | null;
   features: DecodedFeatures;
 }
 
@@ -39,7 +42,8 @@ function cacheGet(workspaceId: string): Entitlements | null {
 
 function cacheSet(workspaceId: string, entitlements: Entitlements): void {
   const trialEndsAtMs = entitlements.trialEndsAt?.getTime() ?? Infinity;
-  cache.set(workspaceId, { expiresAt: Math.min(Date.now() + CACHE_TTL_MS, trialEndsAtMs), entitlements });
+  const gracePeriodEndsAtMs = entitlements.gracePeriodEndsAt?.getTime() ?? Infinity;
+  cache.set(workspaceId, { expiresAt: Math.min(Date.now() + CACHE_TTL_MS, trialEndsAtMs, gracePeriodEndsAtMs), entitlements });
 }
 
 export function invalidate(workspaceId: string): void {
@@ -74,18 +78,21 @@ function buildNoPlanFeatures(): DecodedFeatures {
 const PLAN_WITH_FEATURES_SELECT = { slug: true, name: true, features: { select: { key: true, value: true } } } as const;
 
 type PlanWithFeatures = { slug: string; name: string; features: { key: string; value: string }[] };
-type BillingOwner = { currentPlan: PlanWithFeatures | null; trialEndsAt: Date | null };
+type BillingOwner = { currentPlan: PlanWithFeatures | null; trialEndsAt: Date | null; subscription: { gracePeriodEndsAt: Date | null } | null };
 
-const BILLING_OWNER_SELECT = { currentPlan: { select: PLAN_WITH_FEATURES_SELECT }, trialEndsAt: true } as const;
+const BILLING_OWNER_SELECT = { currentPlan: { select: PLAN_WITH_FEATURES_SELECT }, trialEndsAt: true, subscription: { select: { gracePeriodEndsAt: true } } } as const;
 
 function activePlanOf(owner: BillingOwner): PlanWithFeatures | null {
-  return hasTrialExpired(owner.trialEndsAt) ? null : owner.currentPlan;
+  if (hasTrialExpired(owner.trialEndsAt)) return null;
+  if (hasGracePeriodEnded(owner.subscription?.gracePeriodEndsAt ?? null)) return null;
+  return owner.currentPlan;
 }
 
 function shapeEntitlements(owner: BillingOwner): Entitlements {
   const plan = activePlanOf(owner);
-  if (!plan) return { plan: null, trialEndsAt: owner.trialEndsAt, features: buildNoPlanFeatures() };
-  return { plan: { slug: plan.slug, name: plan.name }, trialEndsAt: owner.trialEndsAt, features: buildFeatures(plan.features) };
+  const billingDates = { trialEndsAt: owner.trialEndsAt, gracePeriodEndsAt: owner.subscription?.gracePeriodEndsAt ?? null };
+  if (!plan) return { plan: null, ...billingDates, features: buildNoPlanFeatures() };
+  return { plan: { slug: plan.slug, name: plan.name }, ...billingDates, features: buildFeatures(plan.features) };
 }
 
 async function loadEntitlements(workspaceId: string): Promise<Entitlements> {
@@ -139,6 +146,29 @@ export async function assertActivePlan(workspaceId: string): Promise<void> {
   requirePaidPlan(await getEntitlements(workspaceId));
 }
 
+export async function assertActivePlanForTeam(teamId: string): Promise<void> {
+  const team = await prisma.team.findUnique({ where: { id: teamId }, select: { workspaceId: true } });
+  if (team) await assertActivePlan(team.workspaceId);
+}
+
+export async function isWorkspaceOnActivePlan(workspaceId: string): Promise<boolean> {
+  return (await getEntitlements(workspaceId)).plan !== null;
+}
+
+export async function listTeamIdsOnActivePlans(): Promise<string[]> {
+  const teams = await prisma.team.findMany({ select: { id: true, workspaceId: true } });
+  const onActivePlan = await Promise.all(teams.map((team) => isWorkspaceOnActivePlan(team.workspaceId)));
+  return teams.filter((_, index) => onActivePlan[index]).map((team) => team.id);
+}
+
+/** Keeps the teams whose workspace has an active plan; throws the billing error when none do. */
+export async function filterTeamsOnActivePlan(teamIds: string[]): Promise<string[]> {
+  const checked = await Promise.all(teamIds.map(async (teamId) => ({ teamId, entitlements: await getEntitlementsByOrg(teamId) })));
+  const active = checked.filter((team) => team.entitlements.plan !== null).map((team) => team.teamId);
+  if (active.length === 0 && checked.length > 0) requirePaidPlan(checked[0].entitlements);
+  return active;
+}
+
 export async function assertWithinLimit(workspaceId: string, key: PlanFeatureKey, currentCount: number): Promise<void> {
   enforceLimit(await getEntitlements(workspaceId), key, currentCount);
 }
@@ -153,6 +183,7 @@ export async function assertWithinLimitForUser(userId: string, key: PlanFeatureK
 
 function requirePaidPlan(entitlements: Entitlements): PlanIdentity {
   if (entitlements.plan) return entitlements.plan;
+  if (hasGracePeriodEnded(entitlements.gracePeriodEndsAt)) throw new PaymentOverdueError(entitlements.gracePeriodEndsAt!);
   if (entitlements.trialEndsAt) throw new TrialExpiredError(entitlements.trialEndsAt);
   throw new SubscriptionRequiredError();
 }

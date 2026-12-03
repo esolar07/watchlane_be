@@ -8,6 +8,7 @@ import { getTeamDashboard } from "../services/dashboard-team.service";
 import { syncUserMailboxes } from "../jobs/sync-mailboxes";
 import { readSelectedWorkspaceId } from "../middleware/auth";
 import { clampStartToTeamHistory, clampStartToStrictestTeamHistory } from "../services/history-window.service";
+import { assertActivePlanForTeam, filterTeamsOnActivePlan } from "../services/entitlements.service";
 
 export async function getSummary(req: Request, res: Response) {
   const teamId = req.team!.teamId;
@@ -106,6 +107,7 @@ export async function getCoverageMetrics(req: Request, res: Response) {
       return;
     }
 
+    await assertActivePlanForTeam(selectedTeamId);
     const org = memberships.find((m) => m.teamId === selectedTeamId)!;
     const metrics = await getDashboardMetrics({
       teamId: selectedTeamId,
@@ -122,8 +124,9 @@ export async function getCoverageMetrics(req: Request, res: Response) {
     return;
   }
 
+  const activeTeamIds = new Set(await filterTeamsOnActivePlan(memberships.map((m) => m.teamId)));
   const results = await Promise.all(
-    memberships.map(async (m) => {
+    memberships.filter((m) => activeTeamIds.has(m.teamId)).map(async (m) => {
       const metrics = await getDashboardMetrics({
         teamId: m.teamId,
         startDate: await clampStartToTeamHistory(m.teamId, start),
@@ -174,8 +177,9 @@ export async function getAggregate(req: Request, res: Response) {
     res.status(403).json({ error: selectedWorkspaceId ? "User is not a member of any team in this workspace" : "User is not a member of any team" });
     return;
   }
-  const startDate = await clampStartToStrictestTeamHistory(teamIds, range.start!);
-  const result = await getAggregateDashboard({ teamIds: teamIds, startDate, endDate: range.end! });
+  const activeTeamIds = await filterTeamsOnActivePlan(teamIds);
+  const startDate = await clampStartToStrictestTeamHistory(activeTeamIds, range.start!);
+  const result = await getAggregateDashboard({ teamIds: activeTeamIds, startDate, endDate: range.end! });
   res.json(result);
 }
 

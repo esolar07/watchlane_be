@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { isUniqueViolation } from "../lib/prisma-errors";
 import { hasFeature } from "./entitlements.service";
 import { listEligibleReportRecipients } from "./report-access.service";
 import { buildWorkspaceReport, WorkspaceReport } from "./workspace-report.service";
@@ -51,8 +52,4 @@ async function saveReportWithDeliveries(subscription: DueSubscription, week: Rep
 async function authorizedRecipients(subscription: DueSubscription) {
   const eligibleUserIds = new Set((await listEligibleReportRecipients(subscription.workspaceId)).map((recipient) => recipient.userId));
   return subscription.recipients.filter((recipient) => recipient.userId !== null && eligibleUserIds.has(recipient.userId));
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }

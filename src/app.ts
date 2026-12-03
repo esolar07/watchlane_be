@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 import routes from "./routes";
 import publicInviteRoutes from "./routes/public-invite.routes";
 import { errorHandler } from "./middleware/errorHandler";
+import { receiveStripeWebhook } from "./controllers/billing.controller";
 
 export const app = express();
 
@@ -14,6 +15,8 @@ app.use(
     credentials: true,
   })
 );
+// Stripe signs the exact bytes it sends, so the webhook must read the raw body before JSON parsing.
+app.post("/api/billing/webhook", express.raw({ type: "application/json" }), receiveStripeWebhook);
 app.use(express.json());
 app.use(cookieParser());
 
