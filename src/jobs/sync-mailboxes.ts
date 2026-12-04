@@ -2,8 +2,14 @@ import { prisma } from "../lib/prisma";
 import type { Prisma } from "../generated/prisma/client";
 import { syncMailbox } from "../services/microsoft-mail.service";
 import { isWorkspaceOnActivePlan } from "../services/entitlements.service";
+import { sweepSlaRecords } from "../services/sla-record-sweep.service";
 
 type SyncableAccount = { id: string; emailAddress: string };
+
+export async function runMailboxSyncCycle(): Promise<void> {
+  await syncAllMailboxes();
+  await sweepSlaRecords();
+}
 
 export async function syncAllMailboxes() {
   try {

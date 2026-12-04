@@ -11,6 +11,7 @@ import workspaceRoutes from "./workspace.routes";
 import meRoutes from "./me.routes";
 import reportRoutes from "./report.routes";
 import billingRoutes from "./billing.routes";
+import cronRoutes from "./cron.routes";
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.use("/dashboard", dashboardRoutes);
 router.use("/teams", teamRoutes);
 router.use("/reports", reportRoutes);
 router.use("/billing", billingRoutes);
+router.use("/cron", cronRoutes);
 router.use(emailAccountRoutes);
 router.use(folderRoutes);
 router.use(ruleRoutes);

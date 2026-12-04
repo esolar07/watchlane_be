@@ -61,6 +61,7 @@ export const config = {
     lightLogo: process.env.LIGHT_LOGO ?? "logo-wordmark.png",
     darkLogo: process.env.DARK_LOGO ?? "logo-wordmark-dark-bg.png",
   },
+  cronSecret: process.env.CRON_SECRET,
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY,
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
