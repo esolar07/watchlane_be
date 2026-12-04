@@ -32,6 +32,8 @@ interface CacheEntry {
 
 const CACHE_TTL_MS = 60_000;
 const cache = new Map<string, CacheEntry>();
+// Bumped on every invalidation, so a read that started before a plan change can't cache the old plan after it.
+let cacheGeneration = 0;
 
 function cacheGet(workspaceId: string): Entitlements | null {
   const entry = cache.get(workspaceId);
@@ -47,15 +49,18 @@ function cacheSet(workspaceId: string, entitlements: Entitlements): void {
 }
 
 export function invalidate(workspaceId: string): void {
+  cacheGeneration += 1;
   cache.delete(workspaceId);
 }
 
 export async function invalidateForUser(userId: string): Promise<void> {
   const owned = await prisma.workspace.findMany({ where: { ownerUserId: userId }, select: { id: true } });
+  cacheGeneration += 1;
   owned.forEach((w) => cache.delete(w.id));
 }
 
 export function invalidateAll(): void {
+  cacheGeneration += 1;
   cache.clear();
 }
 
@@ -114,8 +119,9 @@ async function loadEntitlementsByUser(userId: string): Promise<Entitlements> {
 export async function getEntitlements(workspaceId: string): Promise<Entitlements> {
   const cached = cacheGet(workspaceId);
   if (cached) return cached;
+  const generation = cacheGeneration;
   const entitlements = await loadEntitlements(workspaceId);
-  cacheSet(workspaceId, entitlements);
+  if (generation === cacheGeneration) cacheSet(workspaceId, entitlements);
   return entitlements;
 }
 
